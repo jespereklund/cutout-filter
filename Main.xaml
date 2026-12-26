@@ -1,0 +1,80 @@
+﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="Cutout" Width="1080" Height="730" MinWidth="780" MinHeight="570" WindowStartupLocation="CenterScreen" Background="#1B1E23" Foreground="#F6F5ED" FontFamily="Segoe UI" FontSize="14" AllowDrop="True">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="#383D45"/><Setter Property="Foreground" Value="White"/>
+   <Setter Property="Padding" Value="18,10"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border Name="box" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="box" Property="Opacity" Value=".83"/></Trigger>
+     <Trigger Property="IsPressed" Value="True"><Setter TargetName="box" Property="Opacity" Value=".65"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter TargetName="box" Property="Opacity" Value=".42"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="Slider"><Setter Property="IsSnapToTickEnabled" Value="True"/><Setter Property="SmallChange" Value="1"/><Setter Property="LargeChange" Value="1"/><Setter Property="Background" Value="Transparent"/><Setter Property="Margin" Value="0,10,0,26"/></Style>
+ </Window.Resources>
+ <DockPanel>
+  <Border DockPanel.Dock="Top" Background="#262A31" Padding="24,16">
+   <DockPanel>
+    <Path Fill="#FFAD77" Data="M0,0 L28,0 12,13 28,28 0,28Z" VerticalAlignment="Center"/>
+    <TextBlock Text="Cutout" FontWeight="Bold" FontSize="23" Margin="12,0" VerticalAlignment="Center"/>
+    <Button Name="Save" DockPanel.Dock="Right" Content="Gem som PNG…" Background="#FFAD77" Foreground="#261D19" IsEnabled="False"/>
+    <Button Name="Cancel" DockPanel.Dock="Right" Content="Annuller" Visibility="Collapsed" Margin="0,0,12,0"/>
+    <Button Name="Open" Content="Åbn billede…" HorizontalAlignment="Right" Margin="0,0,12,0"/>
+   </DockPanel>
+  </Border>
+  <Border DockPanel.Dock="Right" Width="316" Background="#23262C" Padding="18,16,4,12">
+   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+   <StackPanel Margin="0,0,12,0">
+    <TextBlock Text="Filterindstillinger" FontWeight="SemiBold" FontSize="19" Margin="0,0,0,30"/>
+    <DockPanel><TextBlock Text="Antal niveauer"/><TextBlock Name="N" HorizontalAlignment="Right" Foreground="#FFAD77"/></DockPanel>
+    <Slider Name="Levels" Minimum="2" Maximum="8" Value="5" ToolTip="Antal farver i paletten"/>
+    <DockPanel><TextBlock Text="Kantforenkling"/><TextBlock Name="S" HorizontalAlignment="Right" Foreground="#FFAD77"/></DockPanel>
+    <Slider Name="Simple" Minimum="0" Maximum="10" Value="5" ToolTip="Højere værdier giver større, enklere flader"/>
+    <DockPanel><TextBlock Text="Kantpræcision"/><TextBlock Name="F" HorizontalAlignment="Right" Foreground="#FFAD77"/></DockPanel>
+    <Slider Name="Detail" TickPlacement="BottomRight" Minimum="1" Maximum="3" Value="2" ToolTip="Højere værdier bevarer flere detaljer"/>
+    <Button Name="Reset" Content="Nulstil indstillinger"/>
+    <Border Height="1" Background="#3A4049" Margin="0,14"/>
+    <CheckBox Name="Compare" Foreground="White" Content="Vis original" IsEnabled="False"/>
+    <TextBlock Text="Hold mellemrum nede for at sammenligne." TextWrapping="Wrap" Foreground="#AAB1BB" Margin="0,10"/>
+    <StackPanel Name="PalettePanel" Visibility="Collapsed">
+     <Border Height="1" Background="#3A4049" Margin="0,4,0,10"/>
+     <TextBlock Text="Brugte farver" FontSize="17" FontWeight="SemiBold"/>
+     <TextBlock Text="≈ nærmeste CSS-navn" Foreground="#AAB1BB" FontSize="12" Margin="0,2,0,6"/>
+     <ItemsControl Name="Palette">
+      <ItemsControl.ItemTemplate>
+       <DataTemplate>
+        <DockPanel Margin="0,3" Height="22">
+         <Border Background="{Binding Sample}" BorderBrush="#60FFFFFF" BorderThickness="1" CornerRadius="3" Width="32" Margin="0,0,9,0"/>
+         <TextBlock DockPanel.Dock="Right" Text="{Binding Hex}" FontFamily="Consolas" Foreground="#D1D6DC" FontSize="13" VerticalAlignment="Center"/>
+         <TextBlock Text="{Binding Label}" Foreground="White" FontSize="13" VerticalAlignment="Center"/>
+        </DockPanel>
+       </DataTemplate>
+      </ItemsControl.ItemTemplate>
+     </ItemsControl>
+    </StackPanel>
+   </StackPanel>
+   </ScrollViewer>
+  </Border>
+  <TextBlock Name="Status" DockPanel.Dock="Bottom" Margin="24,0,24,16" Foreground="#C3C7CF" TextTrimming="CharacterEllipsis" Text="Åbn et billede med Ctrl+O"/>
+  <Grid Margin="24">
+   <Image Name="Preview" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+   <StackPanel Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center">
+    <Canvas Width="210" Height="144" Background="#F8DBAA">
+     <Ellipse Width="49" Height="49" Fill="#F58554" Canvas.Left="126" Canvas.Top="18"/>
+     <Path Fill="#BD6250" Data="M0,90 L58,31 119,92 174,62 210,94 210,144 0,144Z"/>
+     <Path Fill="#386461" Data="M0,83 L73,112 150,72 210,54 210,144 0,144Z"/>
+     <Path Fill="#192F36" Data="M0,125 L98,96 210,132 210,144 0,144Z"/>
+    </Canvas>
+    <TextBlock Text="Træk et billede hertil" HorizontalAlignment="Center" FontSize="22" FontWeight="SemiBold" Margin="0,22,0,6"/>
+    <TextBlock Text="JPG, PNG, BMP eller TIFF" HorizontalAlignment="Center" Foreground="#ADB4BE"/>
+    <Button Name="Choose" Content="Vælg billede…" Margin="0,22" HorizontalAlignment="Center" Background="#FFAD77" Foreground="#261D19"/>
+   </StackPanel>
+  </Grid>
+ </DockPanel>
+</Window>
+
