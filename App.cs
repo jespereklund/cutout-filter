@@ -154,7 +154,7 @@ class App {
 	static int Run(string[] args){
 		var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
 		var ui=new App();
-		if(args.Length==1 && args[0]=="--test")return ui.Test();
+		if(args.Length==1 && args[0]=="--test")return (int)ui.Test();
 		bool reporting=false;
 		app.DispatcherUnhandledException+=(sender,e)=>{
 			if(reporting)return;
@@ -443,39 +443,68 @@ class App {
 			status.Text="Gemt som "+dialog.FileName;
 		}catch(Exception ex){Error("Kunne ikke gemme billedet",ex);}
 	}
-	int Test(){
+	// Bevar de faste talværdier, så scripts kan genkende resultatet af --test. Kode 1 er reserveret til uventede fejl.
+	enum TestExitCode {
+		Success = 0,
+		PngDimensionsChanged = 2,
+		PngAlphaChanged = 3,
+		InvalidPaletteSize = 4,
+		ControlsTooNarrow = 5,
+		InvalidJpegFilterResult = 6,
+		InvalidDialogSettings = 7,
+		SliderPositionMismatch = 8,
+		FidelityLabelMismatch = 9,
+		InsufficientFidelityEffect = 10,
+		InvalidSwatchDescription = 11,
+		PalettePixelMismatch = 12,
+		CopiedHexMismatch = 13,
+		LastCopiedColorMismatch = 14,
+		InvalidPaletteJson = 15,
+		EdgeChangeResetCustomColors = 16,
+		LevelChangeKeptCustomColors = 17,
+		ColorReplacementMismatch = 18,
+		PixelLimitExceededWithoutError = 19,
+		ExtremeDimensionsAccepted = 20,
+		InvalidImageAccepted = 21,
+		MissingFormatErrorMessage = 22,
+		WriteErrorSuppressed = 23,
+		OriginalFileChangedOnFailure = 24,
+		FileReplacementFailed = 25,
+	}
+
+	TestExitCode Test(){
 		CheckSize(8000,8000);
-		try{CheckSize(8001,8000);return 19;}catch(InvalidDataException){}
-		try{CheckSize(int.MaxValue,int.MaxValue);return 20;}catch(InvalidDataException){}
-		try{Decode(new MemoryStream(new byte[]{1,2,3}));return 21;}
-		catch(Exception ex){if(!Explain(ex).Contains("format"))return 22;}
+		try{CheckSize(8001,8000);return TestExitCode.PixelLimitExceededWithoutError;}catch(InvalidDataException){}
+		try{CheckSize(int.MaxValue,int.MaxValue);return TestExitCode.ExtremeDimensionsAccepted;}catch(InvalidDataException){}
+		try{Decode(new MemoryStream(new byte[]{1,2,3}));return TestExitCode.InvalidImageAccepted;}
+		catch(Exception ex){if(!Explain(ex).Contains("format"))return TestExitCode.MissingFormatErrorMessage;}
 		string target=Path.GetTempFileName();
 		try{
 			File.WriteAllText(target,"original");
 			try{
 				WriteSafely(target,stream=>{stream.WriteByte(0);throw new IOException();});
-				return 23;
+				return TestExitCode.WriteErrorSuppressed;
 			}catch(IOException){}
-			if(File.ReadAllText(target)!="original")return 24;
+			if(File.ReadAllText(target)!="original")return TestExitCode.OriginalFileChangedOnFailure;
 			WriteSafely(target,stream=>stream.WriteByte(42));
-			if(File.ReadAllBytes(target)[0]!=42)return 25;
+			if(File.ReadAllBytes(target)[0]!=42)return TestExitCode.FileReplacementFailed;
 		}finally{File.Delete(target);}
 		var json=PaletteJson(new List<int>{0xff0000,0x0000fe});
 		var rows=new JavaScriptSerializer().Deserialize<Dictionary<string,object>[]>(json);
 		if(rows.Length!=2 || (string)rows[0]["hex"]!="#FF0000" || !(bool)rows[0]["exactMatch"]
 			|| (string)rows[1]["cssName"]!="Blue" || (bool)rows[1]["exactMatch"]
-			|| (int)((Dictionary<string,object>)rows[1]["rgb"])["b"]!=254)return 15;
+			|| (int)((Dictionary<string,object>)rows[1]["rgb"])["b"]!=254)return TestExitCode.InvalidPaletteJson;
 		if(new Swatch(0xff0000).Label!="Red" || new Swatch(0xfe0000).Label!="≈ Red" ||
-			new Swatch(0x0000ff).Hex!="#0000FF")return 11;
+			new Swatch(0x0000ff).Hex!="#0000FF")return TestExitCode.InvalidSwatchDescription;
 		SetColors(new List<int>{0xff0000,0x0000ff});
 		var setup=new App(true);
 		setup.levels.Value=7;setup.simple.Value=2;setup.detail.Value=3;
 		CopySettings(setup);
 		if(levels.Value!=7 || simple.Value!=2 || detail.Value!=3 ||
-			!setup.save.IsDefault || setup.save.IsEnabled || !setup.Find<Button>("Cancel").IsCancel)return 7;
+			!setup.save.IsDefault || setup.save.IsEnabled || !setup.Find<Button>("Cancel").IsCancel)return TestExitCode.InvalidDialogSettings;
 		((FrameworkElement)win.Content).Measure(new Size(1080,730));
 		((FrameworkElement)win.Content).Arrange(new Rect(0,0,1080,730));
-		if(Find<Button>("Choose").ActualWidth<50 || levels.ActualWidth<100)return 5;
+		if(Find<Button>("Choose").ActualWidth<50 || levels.ActualWidth<100)return TestExitCode.ControlsTooNarrow;
 		string copied=null;
 		copyText=value=>copied=value;
 		var palette=Find<ItemsControl>("Palette");
@@ -484,14 +513,14 @@ class App {
 			var panel=(DockPanel)VisualTreeHelper.GetChild(row,0);
 			var button=(Button)panel.Children[1];
 			button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,button));
-			if(copied!=((Swatch)item).Hex)return 13;
+			if(copied!=((Swatch)item).Hex)return TestExitCode.CopiedHexMismatch;
 		}
-		if(copied!="#0000FF")return 14;
+		if(copied!="#0000FF")return TestExitCode.LastCopiedColorMismatch;
 		customColors=true;
 		simple.Value=6;detail.Value=2;
-		if(!customColors)return 16;
+		if(!customColors)return TestExitCode.EdgeChangeResetCustomColors;
 		levels.Value=4;
-		if(customColors)return 17;
+		if(customColors)return TestExitCode.LevelChangeKeptCustomColors;
 		var twoTone=new int[400*100];
 		for(int i=0;i<twoTone.Length;i++)twoTone[i]=i%400<200?0x7fff0000:unchecked((int)0xff0000ff);
 		var testImage=BitmapSource.Create(400,100,96,96,PixelFormats.Bgra32,null,twoTone,1600);
@@ -504,7 +533,7 @@ class App {
 			var edited=Filter.Apply(testImage,2,edge,3-edge/5,CancellationToken.None,actual,state);
 			edited.CopyPixels(twoTone,1600,0);
 			if(twoTone[10]!=0x7f123456 || twoTone[390]!=unchecked((int)0xff0000ff)
-				|| !actual.Contains(0x123456) || actual.Contains(0xff0000))return 18;
+				|| !actual.Contains(0x123456) || actual.Contains(0xff0000))return TestExitCode.ColorReplacementMismatch;
 		}
 		for(int pass=0;pass<50;pass++){
 			foreach(var slider in new[]{levels,simple,detail}){
@@ -512,12 +541,12 @@ class App {
 				for(int i=0;i<=100;i++){
 					double t=(pass%2==0?i:100-i)/100.0;
 					SetPosition(slider,track.Thumb.ActualWidth/2+t*(track.ActualWidth-track.Thumb.ActualWidth));
-					if(Math.Abs(slider.Value-(slider.Minimum+t*(slider.Maximum-slider.Minimum)))>.0001)return 8;
+					if(Math.Abs(slider.Value-(slider.Minimum+t*(slider.Maximum-slider.Minimum)))>.0001)return TestExitCode.SliderPositionMismatch;
 				}
 				slider.Value=Step(slider);
 			}
 		}
-		if(Find<TextBlock>("F").Text!="1")return 9;
+		if(Find<TextBlock>("F").Text!="1")return TestExitCode.FidelityLabelMismatch;
 		int w=801,h=400;
 		var data=new int[w*h];
 		for(int i=0;i<data.Length;i++)data[i]=((i%3)*127<<24)|((i*179)&0xffffff);
@@ -529,7 +558,7 @@ class App {
 			var photo=Decode(jpeg);
 			jpeg.Close();
 			var processed=Task.Run(()=>Filter.Apply(photo,5,5,2,CancellationToken.None)).Result;
-			if(!processed.IsFrozen || processed.PixelWidth!=w)return 6;
+			if(!processed.IsFrozen || processed.PixelWidth!=w)return TestExitCode.InvalidJpegFilterResult;
 			var middle=new int[data.Length];
 			processed.CopyPixels(middle,w*4,0);
 			foreach(int fidelity in new[]{1,3}){
@@ -537,7 +566,7 @@ class App {
 				Filter.Apply(photo,5,5,fidelity,CancellationToken.None).CopyPixels(other,w*4,0);
 				int changed=0;
 				for(int i=0;i<other.Length;i++)if(other[i]!=middle[i])changed++;
-				if(changed<100)return 10;
+				if(changed<100)return TestExitCode.InsufficientFidelityEffect;
 			}
 		}
 		foreach(int s in new[]{0,5,10}){
@@ -547,18 +576,18 @@ class App {
 			using(var stream=new MemoryStream()){
 				Encode(result,stream);stream.Position=0;
 				var read=Decode(stream);
-				if(read.PixelWidth!=w || read.PixelHeight!=h)return 2;
+				if(read.PixelWidth!=w || read.PixelHeight!=h)return TestExitCode.PngDimensionsChanged;
 				var px=new int[data.Length];read.CopyPixels(px,w*4,0);
 				var colors=new System.Collections.Generic.HashSet<int>();
 				for(int i=0;i<px.Length;i++){
-					if((px[i]>>24)!=(data[i]>>24))return 3;
+					if((px[i]>>24)!=(data[i]>>24))return TestExitCode.PngAlphaChanged;
 					if((px[i]>>24)!=0)colors.Add(px[i]&0xffffff);
 				}
-				if(colors.Count>n || colors.Count<2)return 4;
-				if(used.Count!=colors.Count || !colors.SetEquals(used))return 12;
+				if(colors.Count>n || colors.Count<2)return TestExitCode.InvalidPaletteSize;
+				if(used.Count!=colors.Count || !colors.SetEquals(used))return TestExitCode.PalettePixelMismatch;
 			}
 		}
-		return 0;
+		return TestExitCode.Success;
 	}
 }
 
