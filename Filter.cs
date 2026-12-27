@@ -4,6 +4,15 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 static class Filter {
+    // Keep classification separate from display colours. Editing a swatch
+    // must not change which pixels belong to its region.
+    public sealed class PaletteState {
+        internal byte[] Map;
+        internal int[] Colors;
+        public PaletteState Replace(int from,int to){
+            return new PaletteState{Map=Map,Colors=Array.ConvertAll(Colors,c=>c==from?to:c)};
+        }
+    }
     // Weighted RGB clustering over a compact histogram keeps the cost of
     // palette refinement independent of the original photo resolution.
     struct Bin {
@@ -58,6 +67,16 @@ static class Filter {
             for(int k=0;k<count;k++) if(sums[k].n>0){sums[k].Normalize();colors[k]=sums[k];}
             if(!changed && pass>0)break;
         }
+        // A different edge setting may sample colours absent in the first pass.
+        for(int i=0;i<hist.Length;i++){
+            if(hist[i].n!=0)continue;
+            var center=new Bin{r=(i>>10)*8+3.5,g=((i>>5)&31)*8+3.5,b=(i&31)*8+3.5};
+            double best=double.MaxValue;
+            for(byte k=0;k<count;k++){
+                double distance=center.Distance(colors[k]);
+                if(distance<best){best=distance;map[i]=k;}
+            }
+        }
         return Array.ConvertAll(colors,c=>c.Pixel());
     }
 
@@ -88,7 +107,7 @@ static class Filter {
     }
 
     public static BitmapSource Apply(BitmapSource source,int levels,int simplicity,int fidelity,CancellationToken token,
-                                     System.Collections.Generic.List<int> used=null){
+                                     System.Collections.Generic.List<int> used=null,PaletteState state=null){
         int width=source.PixelWidth,height=source.PixelHeight;
         double longest=Math.Max(width,height);
         double spacing=1+.12*simplicity*simplicity;
@@ -103,8 +122,10 @@ static class Filter {
         if(sample.Format!=PixelFormats.Bgra32)sample=new FormatConvertedBitmap(sample,PixelFormats.Bgra32,null,0);
         int[] px=new int[w*h];
         sample.CopyPixels(px,w*4,0);
-        byte[] map;
-        int[] palette=Palette(px,levels,out map);
+        if(state==null)state=new PaletteState();
+        if(state.Colors==null)state.Colors=Palette(px,levels,out state.Map);
+        byte[] map=state.Map;
+        int[] palette=state.Colors;
         byte[] labels=new byte[px.Length];
         for(int i=0;i<px.Length;i++) labels[i]=((uint)px[i]>>24)==0?(byte)levels:map[Key(px[i])];
         token.ThrowIfCancellationRequested();
@@ -147,6 +168,7 @@ static class Filter {
         }
         var output=BitmapSource.Create(width,height,source.DpiX,source.DpiY,PixelFormats.Bgra32,null,result,width*4);
         if(used!=null){
+            palette=(int[])palette.Clone();
             Array.Sort(counts,palette);
             for(int i=levels-1;i>=0 && counts[i]>0;i--)
                 if(!used.Contains(palette[i]))used.Add(palette[i]);

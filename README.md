@@ -18,7 +18,32 @@ Appen er lavet med **vibe coding med ChatGPT**. Funktionerne er udviklet og just
 | Kantforenkling | 0–10 | Højere værdier samler små detaljer i større flader. |
 | Kantpræcision | 1–3 | Højere værdier bevarer flere detaljer langs kanterne. |
 
-Under **Brugte farver** kan du se en farveprøve, en præcis hex-kode og et CSS-farvenavn for hver farve i resultatet. Tegnet ≈ betyder, at navnet er det nærmeste match.
+Under **Brugte farver** kan du se en farveprøve, en præcis hex-kode og et CSS-farvenavn for hver farve i resultatet. Tegnet ≈ betyder, at navnet er det nærmeste match. Klik på en farvekode for at kopiere den til udklipsholderen med `#` foran, fx `#FF0000`.
+
+## Skift en farve
+
+Klik på selve farvefeltet under **Brugte farver**, vælg en ny farve i Windows’ farvevælger, og tryk **OK**. Alle områder med den valgte farve skifter sammen. Ændringen gælder både forhåndsvisning, PNG og JSON. Hvis to farver bliver ens, vises de som én farve i listen.
+
+Du kan stadig justere **Kantforenkling** og **Kantpræcision** med dine egne farver. Appen vælger automatisk en ny palet, når du ændrer **Antal niveauer**, klikker på **Nulstil indstillinger** eller åbner et nyt billede.
+
+## Eksportér farver som JSON
+
+Klik på **Eksportér farver som JSON…** under farvelisten, og vælg, hvor filen skal gemmes. Appen foreslår billedets navn med `-farver.json` tilføjet. Filen indeholder alle farver i samme rækkefølge som i listen. Feltet `exactMatch` angiver, om CSS-navnet svarer præcist til farven.
+
+```json
+[
+  {"hex":"#FF0000","rgb":{"r":255,"g":0,"b":0},"cssName":"Red","exactMatch":true},
+  {"hex":"#0000FE","rgb":{"r":0,"g":0,"b":254},"cssName":"Blue","exactMatch":false}
+]
+```
+
+## Store billeder og fejl
+
+Cutout kontrollerer billedets mål, før det indlæses i fuld opløsning. Grænsen er 64 millioner pixels i alt og 32.767 pixels på hver led. Et billede på 8.000 × 8.000 pixels ligger lige på grænsen. Selv en lille JPEG-fil kan kræve meget hukommelse, når den åbnes.
+
+Hvis billedet er for stort, eller der mangler hukommelse, kan du åbne en kopi med lavere opløsning. Cutout formindsker ikke originalen automatisk.
+
+Ved eksport af PNG og JSON skriver appen først til en midlertidig fil i den valgte mappe. Den erstatter først en eksisterende fil, når skrivningen er gennemført.
 
 ## Kompilering
 

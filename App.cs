@@ -2,12 +2,14 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using System.Web.Script.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using Forms=System.Windows.Forms;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -17,7 +19,9 @@ class App {
     public class Swatch {
         public SolidColorBrush Sample {get;private set;}
         public string Hex {get;private set;}
-        public string Label {get;private set;}
+        public string CssName {get;private set;}
+        public bool ExactMatch {get;private set;}
+        public string Label {get{return (ExactMatch?"":"≈ ")+CssName;}}
         static readonly SortedDictionary<string,Color> names=new SortedDictionary<string,Color>(StringComparer.Ordinal);
         static Swatch(){
             foreach(var prop in typeof(Colors).GetProperties(BindingFlags.Public|BindingFlags.Static)){
@@ -37,15 +41,92 @@ class App {
                 int distance=3*r*r+4*g*g+2*b*b;
                 if(distance>=best)continue;
                 best=distance;
-                Label=(distance==0?"":"≈ ")+pair.Key;
+                CssName=pair.Key;
+                ExactMatch=distance==0;
             }
         }
     }
     List<int> usedColors=new List<int>();
+    Action<string> copyText=Clipboard.SetText;
+    int copyVersion;
+    Filter.PaletteState paletteState;
+    bool customColors;
+    sealed class DialogOwner : Forms.IWin32Window {
+        public IntPtr Handle {get;private set;}
+        public DialogOwner(Window window){Handle=new System.Windows.Interop.WindowInteropHelper(window).Handle;}
+    }
+    void EditColor(Swatch swatch){
+        if(!save.IsEnabled || paletteState==null)return;
+        var c=swatch.Sample.Color;
+        using(var picker=new Forms.ColorDialog()){
+            picker.FullOpen=true;
+            picker.Color=System.Drawing.Color.FromArgb(c.R,c.G,c.B);
+            int before=picker.Color.ToArgb()&0xffffff;
+            if(picker.ShowDialog(new DialogOwner(win))!=Forms.DialogResult.OK)return;
+            int after=picker.Color.ToArgb()&0xffffff;
+            if(before==after)return;
+            paletteState=paletteState.Replace(before,after);
+            customColors=true;
+            compare.IsChecked=false;
+            Update();
+        }
+    }
+    async void PaletteClick(object sender,RoutedEventArgs e){
+        var button=e.OriginalSource as Button;
+        var color=button==null?null:button.DataContext as Swatch;
+        if(color==null)return;
+        if((string)button.Tag=="Edit"){
+            try{EditColor(color);}catch(Exception ex){Error("Kunne ikke ændre farven",ex);}
+            return;
+        }
+        int version=++copyVersion;
+        var feedback=Find<TextBlock>("CopyStatus");
+        try{
+            copyText(color.Hex);
+            feedback.Text=color.Hex+" kopieret";
+        }catch(Exception ex){
+            Error("Kunne ikke kopiere til udklipsholderen",ex);
+        }
+        await Task.Delay(2000);
+        if(version==copyVersion)feedback.Text="";
+    }
     void SetColors(List<int> colors){
+        Find<TextBlock>("CopyStatus").Text="";
         usedColors=colors;
         Find<ItemsControl>("Palette").ItemsSource=colors.ConvertAll(rgb=>new Swatch(rgb));
         Find<StackPanel>("PalettePanel").Visibility=colors.Count==0?Visibility.Collapsed:Visibility.Visible;
+    }
+    static string PaletteJson(List<int> colors){
+        var serializer=new JavaScriptSerializer();
+        var rows=colors.ConvertAll(value=>{
+            var swatch=new Swatch(value);
+            var c=swatch.Sample.Color;
+            return serializer.Serialize(new {
+                hex=swatch.Hex, rgb=new {r=c.R,g=c.G,b=c.B},
+                cssName=swatch.CssName, exactMatch=swatch.ExactMatch
+            });
+        });
+        return "[\n  "+string.Join(",\n  ",rows)+"\n]\n";
+    }
+    void ExportColors(){
+        if(!save.IsEnabled || usedColors.Count==0)return;
+        var dialog=new SaveFileDialog{
+            Title="Eksportér farver som JSON",Filter="JSON-fil|*.json",DefaultExt=".json",
+            FileName=Path.GetFileNameWithoutExtension(file)+"-farver.json"
+        };
+        if(dialog.ShowDialog(win)!=true)return;
+        if(!string.Equals(Path.GetExtension(dialog.FileName),".json",StringComparison.OrdinalIgnoreCase)
+           || string.Equals(Path.GetFullPath(file),dialog.FileName,StringComparison.OrdinalIgnoreCase)){
+            Error("Kunne ikke gemme farverne",new InvalidOperationException("Vælg en ny fil med endelsen .json."));
+            return;
+        }
+        try{
+            WriteSafely(dialog.FileName,output=>{
+                var bytes=System.Text.Encoding.UTF8.GetBytes(PaletteJson(usedColors));
+                output.Write(bytes,0,bytes.Length);
+            });
+            status.Text="Farver gemt i "+dialog.FileName;
+        }catch(Exception ex){Error("Kunne ikke eksportere farverne",ex);}
     }
     Window win;
     Image preview;
@@ -60,9 +141,25 @@ class App {
     int opening;
     T Find<T>(string name) where T:class {return (T)win.FindName(name);}
     [STAThread] static int Main(string[] args){
+        try{return Run(args);}
+        catch(Exception ex){
+            MessageBox.Show(Explain(ex),"Cutout kunne ikke fortsætte",MessageBoxButton.OK,MessageBoxImage.Error);
+            return 1;
+        }
+    }
+    static int Run(string[] args){
         var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
         var ui=new App();
         if(args.Length==1 && args[0]=="--test")return ui.Test();
+        bool reporting=false;
+        app.DispatcherUnhandledException+=(sender,e)=>{
+            if(reporting)return;
+            reporting=true;
+            try{
+                MessageBox.Show(Explain(e.Exception),"Uventet fejl i Cutout",MessageBoxButton.OK,MessageBoxImage.Error);
+                e.Handled=true;
+            }finally{reporting=false;}
+        };
         if(!ui.Configure(args.Length>0?args[0]:null))return 0;
         app.MainWindow=ui.win;
         app.ShutdownMode=ShutdownMode.OnMainWindowClose;
@@ -77,6 +174,8 @@ class App {
         if(pending!=null)pending.Cancel();
         CopySettings(dialog);
         original=dialog.original;filtered=dialog.filtered;file=dialog.file;
+        paletteState=dialog.paletteState;
+        customColors=dialog.customColors;
         SetColors(dialog.usedColors);
         Find<StackPanel>("Empty").Visibility=Visibility.Collapsed;
         compare.IsEnabled=true;compare.IsChecked=false;
@@ -96,17 +195,27 @@ class App {
         preview=Find<Image>("Preview");status=Find<TextBlock>("Status");
         levels=Find<Slider>("Levels"); simple=Find<Slider>("Simple"); detail=Find<Slider>("Detail");
         save=Find<Button>("Save"); compare=Find<CheckBox>("Compare");
+        Find<ItemsControl>("Palette").AddHandler(Button.ClickEvent,new RoutedEventHandler(PaletteClick));
+        Find<Button>("ExportColors").Click+=delegate{Attempt("Kunne ikke eksportere farverne",ExportColors);};
         foreach(var slider in new[]{levels,simple,detail}){
             slider.AddHandler(Mouse.PreviewMouseDownEvent,new MouseButtonEventHandler(StartDrag),true);
             slider.PreviewMouseMove+=MoveDrag;
             slider.PreviewMouseLeftButtonUp+=EndDrag;
             slider.LostMouseCapture+=delegate{slider.Value=Step(slider);};
             slider.ValueChanged+=(sender,e)=>{
-                if(RoundStep(e.OldValue)!=RoundStep(e.NewValue))Update();
+                if(RoundStep(e.OldValue)==RoundStep(e.NewValue))return;
+                if(sender==levels)customColors=false;
+                Update();
             };
         }
-        Find<Button>("Reset").Click+=delegate{levels.Value=5;simple.Value=5;detail.Value=2;};
-        foreach(string name in new[]{"Open","Choose"})Find<Button>(name).Click+=delegate{Choose();};
+        Find<Button>("Reset").Click+=delegate{
+            customColors=false;
+            importing=true;
+            levels.Value=5;simple.Value=5;detail.Value=2;
+            importing=false;
+            Update();
+        };
+        foreach(string name in new[]{"Open","Choose"})Find<Button>(name).Click+=delegate{Attempt("Kunne ikke vælge billede",Choose);};
         if(setup){
             win.Title="Cutout – Vælg billede og filterindstillinger";
             save.Content="OK – Anvend filter";
@@ -114,15 +223,15 @@ class App {
             save.Click+=delegate{win.DialogResult=true;};
             var cancel=Find<Button>("Cancel");
             cancel.Visibility=Visibility.Visible;cancel.IsCancel=true;
-            win.Closed+=delegate{opening++;if(pending!=null)pending.Cancel();};
-        }else save.Click+=delegate{Save();};
+        }else save.Click+=delegate{Attempt("Kunne ikke gemme billedet",Save);};
+        win.Closed+=delegate{opening++;if(pending!=null)pending.Cancel();};
         compare.Checked+=delegate{Show();};compare.Unchecked+=delegate{Show();};
         win.Drop+=(s,e)=>{var files=e.Data.GetData(DataFormats.FileDrop) as string[];if(files!=null && files.Length>0)Load(files[0]);};
         win.PreviewKeyDown+=(s,e)=>{
             if(e.Key==Key.Space && original!=null){held=true;Show();e.Handled=true;}
             if(Keyboard.Modifiers!=ModifierKeys.Control || e.IsRepeat)return;
-            if(e.Key==Key.O)Choose();
-            if(e.Key==Key.S && !configuring && save.IsEnabled)Save();
+            if(e.Key==Key.O)Attempt("Kunne ikke vælge billede",Choose);
+            if(e.Key==Key.S && !configuring && save.IsEnabled)Attempt("Kunne ikke gemme billedet",Save);
         };
         win.PreviewKeyUp+=(s,e)=>{if(e.Key==Key.Space){held=false;Show();}};
         win.Deactivated+=delegate{held=false;Show();};
@@ -163,8 +272,23 @@ class App {
         var dialog=new OpenFileDialog{Filter="Billeder|*.jpg;*.jpeg;*.png;*.bmp;*.tif;*.tiff|Alle filer|*.*"};
         if(dialog.ShowDialog(win)==true)Load(dialog.FileName);
     }
+    // Avoid overlapping full-resolution buffers during rapid slider changes.
+    static readonly SemaphoreSlim imageWork=new SemaphoreSlim(1,1);
+    static void CheckSize(int width,int height){
+        if(width<=0 || height<=0)throw new FileFormatException();
+        if((long)width*height>64000000 || width>32767 || height>32767)
+            throw new InvalidDataException("Billedet er for stort ("+width+" × "+height+" px). "+
+                "Åbn en mindre kopi med højst 64 millioner pixels og højst 32.767 pixels på hver led.");
+    }
     static BitmapSource Decode(Stream stream){
-        var frame=BitmapFrame.Create(stream,BitmapCreateOptions.IgnoreImageCache,BitmapCacheOption.OnLoad);
+        var decoder=BitmapDecoder.Create(stream,BitmapCreateOptions.DelayCreation,BitmapCacheOption.None);
+        var frame=decoder.Frames[0];
+        CheckSize(frame.PixelWidth,frame.PixelHeight);
+        using(var memory=new System.Runtime.MemoryFailPoint(32+(int)((long)frame.PixelWidth*frame.PixelHeight*24/1048576))){
+            return ReadFrame(frame);
+        }
+    }
+    static BitmapSource ReadFrame(BitmapFrame frame){
         int orientation=1;
         try{
             var meta=frame.Metadata as BitmapMetadata;
@@ -180,7 +304,8 @@ class App {
             if(orientation==6 || orientation==7)matrix.Rotate(90);
             src=new TransformedBitmap(src,new MatrixTransform(matrix));
         }
-        src.Freeze();return src;
+        var cached=new CachedBitmap(src,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
+        cached.Freeze();return cached;
     }
     async void Load(string path){
         if(!configuring){Configure(path);return;}
@@ -190,10 +315,16 @@ class App {
         loading=true;
         status.Text="Åbner billede…";
         try{
-            var image=await Task.Run(()=>{using(var input=File.OpenRead(path))return Decode(input);});
+            BitmapSource image;
+            await imageWork.WaitAsync();
+            try{
+                if(id!=opening)return;
+                image=await Task.Run(()=>{using(var input=File.OpenRead(path))return Decode(input);});
+            }finally{imageWork.Release();}
             if(id!=opening)return;
             loading=false;
             file=path;original=image;filtered=null;
+            customColors=false;
             SetColors(new List<int>());
             Find<StackPanel>("Empty").Visibility=Visibility.Collapsed;
             compare.IsEnabled=true;compare.IsChecked=false;
@@ -207,9 +338,29 @@ class App {
         }
     }
     bool loading;
+    void Attempt(string title,Action action){
+        try{action();}catch(Exception ex){Error(title,ex);}
+    }
+    static string Explain(Exception ex){
+        if(ex is OutOfMemoryException || ex is OverflowException)
+            return "Der er ikke nok hukommelse til billedet. Luk andre programmer, eller brug en mindre kopi.";
+        if(ex is InvalidDataException || ex is InvalidOperationException)return ex.Message;
+        if(ex is FileNotFoundException || ex is DirectoryNotFoundException)
+            return "Filen eller mappen findes ikke længere. Vælg en anden placering.";
+        if(ex is PathTooLongException)return "Stien er for lang. Vælg et kortere navn eller en anden mappe.";
+        if(ex is UnauthorizedAccessException || ex is System.Security.SecurityException)
+            return "Adgang nægtet. Kontrollér filens rettigheder, eller vælg en anden mappe.";
+        if(ex is FileFormatException || ex is NotSupportedException)
+            return "Filen er beskadiget, eller formatet understøttes ikke. Prøv en gyldig JPG-, PNG-, BMP- eller TIFF-fil.";
+        int code=ex.HResult & 65535;
+        if(code==112 || code==39)return "Der er ikke plads på drevet. Frigør plads, eller vælg et andet drev.";
+        if(code==32 || code==33)return "Filen er i brug. Luk den i andre programmer, eller vælg et andet filnavn.";
+        if(ex is IOException)return "Kunne ikke læse eller skrive filen. Kontrollér drevet og filens placering.\n\n"+ex.Message;
+        return "Prøv igen. Hvis fejlen fortsætter, kan du genstarte Cutout.\n\n"+ex.Message;
+    }
     void Error(string title,Exception ex){
         status.Text=title;
-        MessageBox.Show(win,ex.Message,title,MessageBoxButton.OK,MessageBoxImage.Warning);
+        MessageBox.Show(win,Explain(ex),title,MessageBoxButton.OK,MessageBoxImage.Warning);
     }
     void Show(){preview.Source=held || compare.IsChecked==true?original:filtered??original;}
     async void Update(){
@@ -224,32 +375,81 @@ class App {
         try{
             await Task.Delay(130,token);
             var colors=new List<int>();
-            var result=await Task.Run(()=>Filter.Apply(src,n,s,f,token,colors),token);
+            var state=customColors?paletteState:new Filter.PaletteState();
+            BitmapSource result;
+            await imageWork.WaitAsync(token);
+            try{
+                result=await Task.Run(()=>Filter.Apply(src,n,s,f,token,colors,state),token);
+            }finally{imageWork.Release();}
             if(token.IsCancellationRequested)return;
+            paletteState=state;
             SetColors(colors);
             filtered=result;Show();save.IsEnabled=true;
             status.Text=Path.GetFileName(file)+"     "+src.PixelWidth+" × "+src.PixelHeight+" px";
-        }catch(OperationCanceledException){}catch(Exception ex){if(!token.IsCancellationRequested)Error("Filteret kunne ikke anvendes",ex);}
+        }catch(Exception ex){
+            if(!token.IsCancellationRequested){
+                filtered=null;
+                SetColors(new List<int>());
+                Show();
+                Error("Filteret kunne ikke anvendes",ex);
+            }
+        }
         finally{if(pending==job)pending=null;job.Dispose();}
     }
     static void Encode(BitmapSource image,Stream output){
         var png=new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(image));png.Save(output);
     }
+    static void WriteSafely(string target,Action<Stream> write){
+        string temp=Path.Combine(Path.GetDirectoryName(target),Path.GetRandomFileName());
+        bool created=false;
+        try{
+            using(var output=new FileStream(temp,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None)){
+                created=true;
+                write(output);
+                output.Flush(true);
+            }
+            if(File.Exists(target))File.Replace(temp,target,null);
+            else File.Move(temp,target);
+            created=false;
+        }finally{
+            if(created)File.Delete(temp);
+        }
+    }
     void Save(){
         var dialog=new SaveFileDialog{Filter="PNG-billede|*.png",FileName=Path.GetFileNameWithoutExtension(file)+"-cutout.png",DefaultExt=".png"};
         if(dialog.ShowDialog(win)!=true)return;
         try{
-            if(String.Equals(Path.GetFullPath(file),dialog.FileName,StringComparison.OrdinalIgnoreCase)){
-                status.Text="Vælg et andet filnavn for at bevare originalen.";return;
+            if(String.Equals(Path.GetFullPath(file),dialog.FileName,StringComparison.OrdinalIgnoreCase)
+               || !String.Equals(Path.GetExtension(dialog.FileName),".png",StringComparison.OrdinalIgnoreCase)){
+                Error("Kunne ikke gemme billedet",new InvalidOperationException("Vælg et andet filnavn med endelsen .png for at bevare originalen."));return;
             }
-            using(var output=new MemoryStream()){
-                Encode(filtered,output);File.WriteAllBytes(dialog.FileName,output.ToArray());
-            }
+            WriteSafely(dialog.FileName,output=>Encode(filtered,output));
             status.Text="Gemt som "+dialog.FileName;
         }catch(Exception ex){Error("Kunne ikke gemme billedet",ex);}
     }
     int Test(){
+        CheckSize(8000,8000);
+        try{CheckSize(8001,8000);return 19;}catch(InvalidDataException){}
+        try{CheckSize(int.MaxValue,int.MaxValue);return 20;}catch(InvalidDataException){}
+        try{Decode(new MemoryStream(new byte[]{1,2,3}));return 21;}
+        catch(Exception ex){if(!Explain(ex).Contains("format"))return 22;}
+        string target=Path.GetTempFileName();
+        try{
+            File.WriteAllText(target,"original");
+            try{
+                WriteSafely(target,stream=>{stream.WriteByte(0);throw new IOException();});
+                return 23;
+            }catch(IOException){}
+            if(File.ReadAllText(target)!="original")return 24;
+            WriteSafely(target,stream=>stream.WriteByte(42));
+            if(File.ReadAllBytes(target)[0]!=42)return 25;
+        }finally{File.Delete(target);}
+        var json=PaletteJson(new List<int>{0xff0000,0x0000fe});
+        var rows=new JavaScriptSerializer().Deserialize<Dictionary<string,object>[]>(json);
+        if(rows.Length!=2 || (string)rows[0]["hex"]!="#FF0000" || !(bool)rows[0]["exactMatch"]
+            || (string)rows[1]["cssName"]!="Blue" || (bool)rows[1]["exactMatch"]
+            || (int)((Dictionary<string,object>)rows[1]["rgb"])["b"]!=254)return 15;
         if(new Swatch(0xff0000).Label!="Red" || new Swatch(0xfe0000).Label!="≈ Red" ||
            new Swatch(0x0000ff).Hex!="#0000FF")return 11;
         SetColors(new List<int>{0xff0000,0x0000ff});
@@ -261,6 +461,36 @@ class App {
         ((FrameworkElement)win.Content).Measure(new Size(1080,730));
         ((FrameworkElement)win.Content).Arrange(new Rect(0,0,1080,730));
         if(Find<Button>("Choose").ActualWidth<50 || levels.ActualWidth<100)return 5;
+        string copied=null;
+        copyText=value=>copied=value;
+        var palette=Find<ItemsControl>("Palette");
+        foreach(var item in palette.Items){
+            var row=palette.ItemContainerGenerator.ContainerFromItem(item);
+            var panel=(DockPanel)VisualTreeHelper.GetChild(row,0);
+            var button=(Button)panel.Children[1];
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,button));
+            if(copied!=((Swatch)item).Hex)return 13;
+        }
+        if(copied!="#0000FF")return 14;
+        customColors=true;
+        simple.Value=6;detail.Value=2;
+        if(!customColors)return 16;
+        levels.Value=4;
+        if(customColors)return 17;
+        var twoTone=new int[400*100];
+        for(int i=0;i<twoTone.Length;i++)twoTone[i]=i%400<200?0x7fff0000:unchecked((int)0xff0000ff);
+        var testImage=BitmapSource.Create(400,100,96,96,PixelFormats.Bgra32,null,twoTone,1600);
+        testImage.Freeze();
+        var state=new Filter.PaletteState();
+        Filter.Apply(testImage,2,0,3,CancellationToken.None,null,state);
+        state=state.Replace(0xff0000,0x123456);
+        foreach(int edge in new[]{0,5,10}){
+            var actual=new List<int>();
+            var edited=Filter.Apply(testImage,2,edge,3-edge/5,CancellationToken.None,actual,state);
+            edited.CopyPixels(twoTone,1600,0);
+            if(twoTone[10]!=0x7f123456 || twoTone[390]!=unchecked((int)0xff0000ff)
+                || !actual.Contains(0x123456) || actual.Contains(0xff0000))return 18;
+        }
         for(int pass=0;pass<50;pass++){
             foreach(var slider in new[]{levels,simple,detail}){
                 var track=(Track)slider.Template.FindName("PART_Track",slider);
@@ -282,6 +512,7 @@ class App {
             var encoder=new JpegBitmapEncoder();
             encoder.Frames.Add(BitmapFrame.Create(src));encoder.Save(jpeg);jpeg.Position=0;
             var photo=Decode(jpeg);
+            jpeg.Close();
             var processed=Task.Run(()=>Filter.Apply(photo,5,5,2,CancellationToken.None)).Result;
             if(!processed.IsFrozen || processed.PixelWidth!=w)return 6;
             var middle=new int[data.Length];
