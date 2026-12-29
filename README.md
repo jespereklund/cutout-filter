@@ -24,6 +24,10 @@ Klik på **Brugte farver** for at folde paletten sammen eller ud. For hver farve
 
 ## Skift en farve
 
+Slå **BW (gråtoner)** til for at vise både automatiske og manuelt valgte farver i gråtoner. Klik på et farvefelt for at justere gråtonen fra sort (0) til hvid (255), og tryk **OK**. PNG og JSON bruger den viste palet.
+
+Slå BW fra for at vende tilbage til farverne. Dine gråtonevalg huskes for den aktuelle palet. Ændrer du en farve i farvetilstand, får det pågældende område en ny gråtone beregnet ud fra farven.
+
 Klik på selve farvefeltet under **Brugte farver**, vælg en ny farve i Windows’ farvevælger, og tryk **OK**. Alle områder med den valgte farve skifter sammen. Ændringen gælder både forhåndsvisning, PNG og JSON. Hvis to farver bliver ens, vises de som én farve i listen.
 
 Du kan stadig justere **Kantforenkling** og **Kantpræcision** med dine egne farver. Appen vælger automatisk en ny palet, når du ændrer **Antal niveauer**, klikker på **Nulstil indstillinger** eller åbner et nyt billede.

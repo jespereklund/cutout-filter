@@ -57,21 +57,62 @@ class App {
 		public IntPtr Handle {get;private set;}
 		public DialogOwner(Window window){Handle=new System.Windows.Interop.WindowInteropHelper(window).Handle;}
 	}
+	Window GrayDialog(byte initial,out Slider control){
+		var panel=new StackPanel{Margin=new Thickness(20)};
+		var dialog=new Window{Title="Vælg gråtone",Content=panel,Width=360,
+			SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize,ShowInTaskbar=false,
+			WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=win.Background,Foreground=win.Foreground,
+			FontSize=14};
+		dialog.Resources.MergedDictionaries.Add(win.Resources);
+		var label=new TextBlock{VerticalAlignment=VerticalAlignment.Center};
+		var sample=new Border{Width=64,Height=36,CornerRadius=new CornerRadius(5),Margin=new Thickness(0,0,14,0)};
+		panel.Children.Add(new StackPanel{Orientation=Orientation.Horizontal,Children={sample,label}});
+		panel.Children.Add(new Border{Height=12,CornerRadius=new CornerRadius(3),Margin=new Thickness(5,18,5,0),
+			Background=new LinearGradientBrush(Colors.Black,Colors.White,0)});
+		var slider=new Slider{Minimum=0,Maximum=255,Value=initial,TickFrequency=1,IsSnapToTickEnabled=true,
+			SmallChange=1,LargeChange=10,IsMoveToPointEnabled=true,Margin=new Thickness(0,3,0,18)};
+		System.Windows.Automation.AutomationProperties.SetName(slider,"Gråtone fra sort til hvid");
+		panel.Children.Add(slider);
+		Action refresh=delegate{
+			byte v=(byte)Step(slider);
+			sample.Background=new SolidColorBrush(Color.FromRgb(v,v,v));
+			label.Text="Gråtone "+v+" / 255     #"+(v*0x010101).ToString("X6");
+		};
+		slider.ValueChanged+=delegate{refresh();};
+		refresh();
+		var cancel=new Button{Content="Annuller",IsCancel=true,Margin=new Thickness(0,0,10,0)};
+		var ok=new Button{Content="OK",IsDefault=true,MinWidth=80};
+		ok.Click+=delegate{dialog.DialogResult=true;};
+		panel.Children.Add(new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Children={cancel,ok}});
+		dialog.Loaded+=delegate{slider.Focus();};
+		control=slider;
+		return dialog;
+	}
+	int PickGray(byte initial){
+		Slider slider;
+		var dialog=GrayDialog(initial,out slider);
+		dialog.Owner=win;
+		return (dialog.ShowDialog()==true?Step(slider):initial)*0x010101;
+	}
 	void EditColor(Swatch swatch){
 		if(!save.IsEnabled || paletteState==null)return;
 		var c=swatch.Sample.Color;
-		using(var picker=new Forms.ColorDialog()){
-			picker.FullOpen=true;
-			picker.Color=System.Drawing.Color.FromArgb(c.R,c.G,c.B);
-			int before=picker.Color.ToArgb()&0xffffff;
-			if(picker.ShowDialog(new DialogOwner(win))!=Forms.DialogResult.OK)return;
-			int after=picker.Color.ToArgb()&0xffffff;
-			if(before==after)return;
-			paletteState=paletteState.Replace(before,after);
-			customColors=true;
-			compare.IsChecked=false;
-			Update();
+		int before=(c.R<<16)|(c.G<<8)|c.B,after;
+		bool gray=bw.IsChecked==true;
+		if(gray)after=PickGray(c.R);
+		else{
+			using(var picker=new Forms.ColorDialog()){
+				picker.FullOpen=true;
+				picker.Color=System.Drawing.Color.FromArgb(c.R,c.G,c.B);
+				if(picker.ShowDialog(new DialogOwner(win))!=Forms.DialogResult.OK)return;
+				after=picker.Color.ToArgb()&0xffffff;
+			}
 		}
+		if(before==after)return;
+		paletteState=paletteState.Replace(before,after,gray);
+		customColors=true;
+		compare.IsChecked=false;
+		Update();
 	}
 	async void PaletteClick(object sender,RoutedEventArgs e){
 		var button=e.OriginalSource as Button;
@@ -135,7 +176,7 @@ class App {
 	Window win;
 	Image preview;
 	Slider levels,simple,detail;
-	CheckBox compare;
+	CheckBox compare,bw;
 	Button save;
 	TextBlock status;
 	BitmapSource original,filtered;
@@ -192,6 +233,7 @@ class App {
 	void CopySettings(App other){
 		importing=true;
 		Find<Expander>("PaletteExpander").IsExpanded=other.Find<Expander>("PaletteExpander").IsExpanded;
+		bw.IsChecked=other.bw.IsChecked;
 		levels.Value=Step(other.levels);simple.Value=other.simple.Value;detail.Value=other.detail.Value;
 		importing=false;
 	}
@@ -202,6 +244,9 @@ class App {
 		preview=Find<Image>("Preview");status=Find<TextBlock>("Status");
 		levels=Find<Slider>("Levels"); simple=Find<Slider>("Simple"); detail=Find<Slider>("Detail");
 		save=Find<Button>("Save"); compare=Find<CheckBox>("Compare");
+		bw=Find<CheckBox>("BW");
+		bw.Checked+=ChangeMode;
+		bw.Unchecked+=ChangeMode;
 		Find<ItemsControl>("Palette").AddHandler(Button.ClickEvent,new RoutedEventHandler(PaletteClick));
 		Find<Button>("ExportColors").Click+=delegate{Attempt("Kunne ikke eksportere farverne",ExportColors);};
 		foreach(var slider in new[]{levels,simple,detail}){
@@ -219,7 +264,7 @@ class App {
 		Find<Button>("Reset").Click+=delegate{
 			customColors=false;
 			importing=true;
-			levels.Value=5;simple.Value=5;detail.Value=2;
+			levels.Value=5;simple.Value=5;detail.Value=2;bw.IsChecked=false;
 			importing=false;
 			Update();
 		};
@@ -236,13 +281,18 @@ class App {
 		compare.Checked+=delegate{Show();};compare.Unchecked+=delegate{Show();};
 		win.Drop+=(s,e)=>{var files=e.Data.GetData(DataFormats.FileDrop) as string[];if(files!=null && files.Length>0)Load(files[0]);};
 		win.PreviewKeyDown+=(s,e)=>{
-			if(e.Key==Key.Space && original!=null && !(e.OriginalSource is ToggleButton && ((ToggleButton)e.OriginalSource).TemplatedParent is Expander)){held=true;Show();e.Handled=true;}
+			if(e.Key==Key.Space && original!=null && e.OriginalSource!=bw && !(e.OriginalSource is ToggleButton && ((ToggleButton)e.OriginalSource).TemplatedParent is Expander)){held=true;Show();e.Handled=true;}
 			if(Keyboard.Modifiers!=ModifierKeys.Control || e.IsRepeat)return;
 			if(e.Key==Key.O)Attempt("Kunne ikke vælge billede",Choose);
 			if(e.Key==Key.S && !configuring && save.IsEnabled)Attempt("Kunne ikke gemme billedet",Save);
 		};
 		win.PreviewKeyUp+=(s,e)=>{if(e.Key==Key.Space){held=false;Show();}};
 		win.Deactivated+=delegate{held=false;Show();};
+		Update();
+	}
+	void ChangeMode(object sender,RoutedEventArgs e){
+		if(importing)return;
+		compare.IsChecked=false;
 		Update();
 	}
 	static int RoundStep(double value){return (int)Math.Round(value,MidpointRounding.AwayFromZero);}
@@ -378,6 +428,7 @@ class App {
 	void Show(){preview.Source=held || compare.IsChecked==true?original:filtered??original;}
 	async void Update(){
 		int n=Step(levels);
+		bool gray=bw.IsChecked==true;
 		double s=simple.Value,f=detail.Value;
 		Find<TextBlock>("N").Text=n.ToString();Find<TextBlock>("S").Text=s.ToString("0.##");Find<TextBlock>("F").Text=f.ToString("0.##");
 		if(original==null || importing || loading)return;
@@ -395,7 +446,7 @@ class App {
 			BitmapSource result;
 			await imageWork.WaitAsync(token);
 			try{
-				result=await Task.Run(()=>Filter.Apply(src,n,s,f,token,colors,state),token);
+				result=await Task.Run(()=>Filter.Apply(src,n,s,f,token,colors,state,gray),token);
 			}finally{imageWork.Release();}
 			if(token.IsCancellationRequested)return;
 			paletteState=state;
@@ -473,6 +524,8 @@ class App {
 		OriginalFileChangedOnFailure = 24,
 		FileReplacementFailed = 25,
 		PaletteExpansionMismatch = 26,
+		GrayControlMismatch = 27,
+		GrayPaletteMismatch = 28,
 	}
 
 	TestExitCode Test(){
@@ -503,9 +556,17 @@ class App {
 		var expander=Find<Expander>("PaletteExpander");
 		if(!expander.IsExpanded)return TestExitCode.PaletteExpansionMismatch;
 		var setup=new App(true);
+		setup.bw.IsChecked=true;
 		setup.Find<Expander>("PaletteExpander").IsExpanded=false;
 		setup.levels.Value=20;setup.simple.Value=2.35;setup.detail.Value=2.75;
 		CopySettings(setup);
+		Slider tone;
+		var grayDialog=GrayDialog(128,out tone);
+		grayDialog.Measure(new Size(360,400));
+		if(bw.IsChecked!=true || tone.Minimum!=0 || tone.Maximum!=255 || tone.Value!=128)return TestExitCode.GrayControlMismatch;
+		tone.Value=255;
+		grayDialog.Close();
+		bw.IsChecked=false;
 		SetColors(new List<int>{0xff0000,0x0000ff});
 		if(expander.IsExpanded)return TestExitCode.PaletteExpansionMismatch;
 		expander.IsExpanded=true;
@@ -536,8 +597,15 @@ class App {
 		var testImage=BitmapSource.Create(400,100,96,96,PixelFormats.Bgra32,null,twoTone,1600);
 		testImage.Freeze();
 		var state=new Filter.PaletteState();
-		Filter.Apply(testImage,2,0,3,CancellationToken.None,null,state);
+		var grays=new List<int>();
+		Filter.Apply(testImage,2,0,3,CancellationToken.None,grays,state,true).CopyPixels(twoTone,1600,0);
+		if(twoTone[10]!=0x7f4c4c4c || twoTone[390]!=unchecked((int)0xff1d1d1d)
+			|| !grays.Contains(0x4c4c4c) || !grays.Contains(0x1d1d1d))return TestExitCode.GrayPaletteMismatch;
 		state=state.Replace(0xff0000,0x123456);
+		state=state.Replace(0x2e2e2e,0xffffff,true);
+		grays.Clear();
+		Filter.Apply(testImage,2,5,2,CancellationToken.None,grays,state,true).CopyPixels(twoTone,1600,0);
+		if(twoTone[10]!=0x7fffffff || !grays.Contains(0xffffff) || grays.Contains(0x123456))return TestExitCode.GrayPaletteMismatch;
 		foreach(int edge in new[]{0,5,10}){
 			var actual=new List<int>();
 			var edited=Filter.Apply(testImage,2,edge,3-edge/5,CancellationToken.None,actual,state);

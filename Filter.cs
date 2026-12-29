@@ -8,8 +8,24 @@ static class Filter {
 	public sealed class PaletteState {
 		internal byte[] Map;
 		internal int[] Colors;
-		public PaletteState Replace(int from,int to){
-			return new PaletteState{Map=Map,Colors=Array.ConvertAll(Colors,c=>c==from?to:c)};
+		int[] grayColors;
+		static int Gray(int rgb){
+			int value=(299*(rgb>>16)+587*((rgb>>8)&255)+114*(rgb&255)+500)/1000;
+			return value*0x010101;
+		}
+		public int[] PaletteFor(bool bw){
+			return bw?(grayColors??Array.ConvertAll(Colors,Gray)):Colors;
+		}
+		public PaletteState Replace(int from,int to,bool bw=false){
+			// Begge paletter deler de samme områder. En gråtoneændring bevarer RGB-farverne.
+			var next=new PaletteState{Map=Map,Colors=(int[])Colors.Clone(),grayColors=(int[])PaletteFor(true).Clone()};
+			var current=bw?next.grayColors:next.Colors;
+			for(int i=0;i<current.Length;i++){
+				if(current[i]!=from)continue;
+				if(!bw)next.Colors[i]=to;
+				next.grayColors[i]=Gray(to);
+			}
+			return next;
 		}
 	}
 	// Hver gruppe opsamler vægtede farvesummer. Normalisering giver gruppens gennemsnitlige RGB-farve.
@@ -122,7 +138,7 @@ static class Filter {
 	}
 
 	public static BitmapSource Apply(BitmapSource source,int levels,double simplicity,double fidelity,CancellationToken token,
-		System.Collections.Generic.List<int> used=null,PaletteState state=null){
+		System.Collections.Generic.List<int> used=null,PaletteState state=null,bool bw=false){
 		int width=source.PixelWidth,height=source.PixelHeight;
 		double longest=Math.Max(width,height);
 		// Større kantforenkling reducerer arbejdsbilledets opløsning. Resultatet tegnes stadig i originalens størrelse.
@@ -141,7 +157,7 @@ static class Filter {
 		if(state==null)state=new PaletteState();
 		if(state.Colors==null)state.Colors=Palette(px,levels,out state.Map);
 		byte[] map=state.Map;
-		int[] palette=state.Colors;
+		int[] palette=state.PaletteFor(bw);
 		// Indekset levels er reserveret til gennemsigtige pixels og ligger lige efter sidste paletfarve.
 		byte[] labels=new byte[px.Length];
 		for(int i=0;i<px.Length;i++) labels[i]=((uint)px[i]>>24)==0?(byte)levels:map[Key(px[i])];
