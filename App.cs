@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
@@ -191,7 +191,7 @@ class App {
 	// Under kopieringen opdateres tallene ved skyderne uden at starte tre separate filterberegninger.
 	void CopySettings(App other){
 		importing=true;
-		levels.Value=Step(other.levels);simple.Value=Step(other.simple);detail.Value=Step(other.detail);
+		levels.Value=Step(other.levels);simple.Value=other.simple.Value;detail.Value=other.detail.Value;
 		importing=false;
 	}
 	App(bool setup=false){
@@ -207,10 +207,10 @@ class App {
 			slider.AddHandler(Mouse.PreviewMouseDownEvent,new MouseButtonEventHandler(StartDrag),true);
 			slider.PreviewMouseMove+=MoveDrag;
 			slider.PreviewMouseLeftButtonUp+=EndDrag;
-			slider.LostMouseCapture+=delegate{slider.Value=Step(slider);};
+			if(slider==levels)levels.LostMouseCapture+=delegate{levels.Value=Step(levels);};
 			slider.ValueChanged+=(sender,e)=>{
-				// Grebet følger musen trinløst. Beregn først et nyt billede, når den afrundede værdi ændres.
-				if(RoundStep(e.OldValue)==RoundStep(e.NewValue))return;
+				// Kun antallet af farveniveauer skal være et heltal.
+				if(sender==levels && RoundStep(e.OldValue)==RoundStep(e.NewValue))return;
 				if(sender==levels)customColors=false;
 				Update();
 			};
@@ -376,8 +376,9 @@ class App {
 	}
 	void Show(){preview.Source=held || compare.IsChecked==true?original:filtered??original;}
 	async void Update(){
-		int n=Step(levels),s=Step(simple),f=Step(detail);
-		Find<TextBlock>("N").Text=n.ToString();Find<TextBlock>("S").Text=s.ToString();Find<TextBlock>("F").Text=f.ToString();
+		int n=Step(levels);
+		double s=simple.Value,f=detail.Value;
+		Find<TextBlock>("N").Text=n.ToString();Find<TextBlock>("S").Text=s.ToString("0.##");Find<TextBlock>("F").Text=f.ToString("0.##");
 		if(original==null || importing || loading)return;
 		if(pending!=null)pending.Cancel();
 		var job=pending=new CancellationTokenSource();
@@ -453,8 +454,8 @@ class App {
 		InvalidJpegFilterResult = 6,
 		InvalidDialogSettings = 7,
 		SliderPositionMismatch = 8,
-		FidelityLabelMismatch = 9,
-		InsufficientFidelityEffect = 10,
+		EdgeLabelMismatch = 9,
+		InsufficientEdgeEffect = 10,
 		InvalidSwatchDescription = 11,
 		PalettePixelMismatch = 12,
 		CopiedHexMismatch = 13,
@@ -498,9 +499,10 @@ class App {
 			new Swatch(0x0000ff).Hex!="#0000FF")return TestExitCode.InvalidSwatchDescription;
 		SetColors(new List<int>{0xff0000,0x0000ff});
 		var setup=new App(true);
-		setup.levels.Value=7;setup.simple.Value=2;setup.detail.Value=3;
+		setup.levels.Value=20;setup.simple.Value=2.35;setup.detail.Value=2.75;
 		CopySettings(setup);
-		if(levels.Value!=7 || simple.Value!=2 || detail.Value!=3 ||
+		if(Find<TextBlock>("S").Text!=(2.35).ToString() || Find<TextBlock>("F").Text!=(2.75).ToString())return TestExitCode.EdgeLabelMismatch;
+		if(levels.Value!=20 || simple.Value!=2.35 || detail.Value!=2.75 ||
 			!setup.save.IsDefault || setup.save.IsEnabled || !setup.Find<Button>("Cancel").IsCancel)return TestExitCode.InvalidDialogSettings;
 		((FrameworkElement)win.Content).Measure(new Size(1080,730));
 		((FrameworkElement)win.Content).Arrange(new Rect(0,0,1080,730));
@@ -543,10 +545,10 @@ class App {
 					SetPosition(slider,track.Thumb.ActualWidth/2+t*(track.ActualWidth-track.Thumb.ActualWidth));
 					if(Math.Abs(slider.Value-(slider.Minimum+t*(slider.Maximum-slider.Minimum)))>.0001)return TestExitCode.SliderPositionMismatch;
 				}
-				slider.Value=Step(slider);
+				if(slider==levels)levels.Value=Step(levels);
 			}
 		}
-		if(Find<TextBlock>("F").Text!="1")return TestExitCode.FidelityLabelMismatch;
+		if(Find<TextBlock>("F").Text!="1")return TestExitCode.EdgeLabelMismatch;
 		int w=801,h=400;
 		var data=new int[w*h];
 		for(int i=0;i<data.Length;i++)data[i]=((i%3)*127<<24)|((i*179)&0xffffff);
@@ -561,16 +563,16 @@ class App {
 			if(!processed.IsFrozen || processed.PixelWidth!=w)return TestExitCode.InvalidJpegFilterResult;
 			var middle=new int[data.Length];
 			processed.CopyPixels(middle,w*4,0);
-			foreach(int fidelity in new[]{1,3}){
+			foreach(var settings in new[]{new[]{5.0,1},new[]{5.0,1.8},new[]{5.0,2.2},new[]{5.0,3},new[]{4.8,2},new[]{5.2,2}}){
 				var other=new int[data.Length];
-				Filter.Apply(photo,5,5,fidelity,CancellationToken.None).CopyPixels(other,w*4,0);
+				Filter.Apply(photo,5,settings[0],settings[1],CancellationToken.None).CopyPixels(other,w*4,0);
 				int changed=0;
 				for(int i=0;i<other.Length;i++)if(other[i]!=middle[i])changed++;
-				if(changed<100)return TestExitCode.InsufficientFidelityEffect;
+				if(changed<100)return TestExitCode.InsufficientEdgeEffect;
 			}
 		}
 		foreach(int s in new[]{0,5,10}){
-			int n=s==0?2:s==5?5:8;
+			int n=s==0?2:s==5?5:20;
 			var used=new List<int>();
 			var result=Filter.Apply(src,n,s,3-s/5,CancellationToken.None,used);
 			using(var stream=new MemoryStream()){

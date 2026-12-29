@@ -1,4 +1,4 @@
-﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="Cutout" Width="1080" Height="730" MinWidth="780" MinHeight="570" WindowStartupLocation="CenterScreen" Background="#1B1E23" Foreground="#F6F5ED" FontFamily="Segoe UI" FontSize="14" AllowDrop="True">
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="Cutout" Width="1080" Height="730" MinWidth="780" MinHeight="570" WindowStartupLocation="CenterScreen" Background="#1B1E23" Foreground="#F6F5ED" FontFamily="Segoe UI" FontSize="14" AllowDrop="True">
 	<Window.Resources>
 		<Style TargetType="Button">
 			<Setter Property="Background" Value="#383D45"/><Setter Property="Foreground" Value="White"/>
@@ -33,11 +33,11 @@
 				<StackPanel Margin="0,0,12,0">
 					<TextBlock Text="Filterindstillinger" FontWeight="SemiBold" FontSize="19" Margin="0,0,0,30"/>
 					<DockPanel><TextBlock Text="Antal niveauer"/><TextBlock Name="N" HorizontalAlignment="Right" Foreground="#FFAD77"/></DockPanel>
-					<Slider Name="Levels" Minimum="2" Maximum="8" Value="5" ToolTip="Antal farver i paletten"/>
+					<Slider Name="Levels" Minimum="2" Maximum="20" Value="5" ToolTip="Antal farver i paletten"/>
 					<DockPanel><TextBlock Text="Kantforenkling"/><TextBlock Name="S" HorizontalAlignment="Right" Foreground="#FFAD77"/></DockPanel>
-					<Slider Name="Simple" Minimum="0" Maximum="10" Value="5" ToolTip="Højere værdier giver større, enklere flader"/>
+					<Slider Name="Simple" IsSnapToTickEnabled="False" SmallChange="0.01" LargeChange="0.1" Minimum="0" Maximum="10" Value="5" ToolTip="Højere værdier giver større, enklere flader"/>
 					<DockPanel><TextBlock Text="Kantpræcision"/><TextBlock Name="F" HorizontalAlignment="Right" Foreground="#FFAD77"/></DockPanel>
-					<Slider Name="Detail" TickPlacement="BottomRight" Minimum="1" Maximum="3" Value="2" ToolTip="Højere værdier bevarer flere detaljer"/>
+					<Slider Name="Detail" IsSnapToTickEnabled="False" SmallChange="0.01" LargeChange="0.1" Minimum="1" Maximum="3" Value="2" ToolTip="Højere værdier bevarer flere detaljer"/>
 					<Button Name="Reset" Content="Nulstil indstillinger"/>
 					<Border Height="1" Background="#3A4049" Margin="0,14"/>
 					<CheckBox Name="Compare" Foreground="White" Content="Vis original" IsEnabled="False"/>

@@ -83,32 +83,45 @@ static class Filter {
 	}
 
 	// Fjern små farveøer med flertalsafstemning i et vindue omkring hver pixel. Ved stemmelighed har midterfarven forrang.
-	static byte[] Smooth(byte[] a,int w,int h,int radius,int count,CancellationToken token){
+	static void Slide(byte[] a,int w,int h,int x,int y,int radius,int[] votes){
+		int top=Math.Max(0,y-radius)*w,bottom=Math.Min(h-1,y+radius)*w;
+		int left=x-radius-1,right=x+radius;
+		for(int row=top;row<=bottom;row+=w){
+			if(left>=0)votes[a[row+left]]--;
+			if(right>=0 && right<w)votes[a[row+right]]++;
+		}
+	}
+	static byte[] Smooth(byte[] a,int w,int h,double radius,double strength,int count,CancellationToken token){
 		var b=new byte[a.Length];
-		int[] votes=new int[count+1];
+		int inner=(int)radius,outer=(int)Math.Ceiling(radius);
+		int[] votes=new int[count+1],wide=new int[count+1];
+		// Vægt den yderste ring gradvist, og giv midterfarven ekstra vægt ved en delvis gennemgang.
+		double fraction=radius-inner;
+		double area=(1-fraction)*Math.Pow(2*inner+1,2)+fraction*Math.Pow(2*outer+1,2);
+		double bias=(1-strength)*area;
 		for(int y=0;y<h;y++){
 			token.ThrowIfCancellationRequested();
 			Array.Clear(votes,0,votes.Length);
-			int top=Math.Max(0,y-radius)*w, bottom=Math.Min(h-1,y+radius)*w;
-			for(int x=-radius;x<w;x++){
-				// Opdater kun de to kolonner, der forlader og kommer ind i vinduet, når det flyttes mod højre.
-				int left=x-radius-1,right=x+radius;
-				for(int row=top;row<=bottom;row+=w){
-					if(left>=0)votes[a[row+left]]--;
-					if(right<w)votes[a[row+right]]++;
-				}
+			Array.Clear(wide,0,wide.Length);
+			for(int x=-outer;x<w;x++){
+				Slide(a,w,h,x,y,inner,votes);
+				if(outer!=inner)Slide(a,w,h,x,y,outer,wide);
 				if(x<0)continue;
 				int i=y*w+x;
 				byte best=a[i];
 				if(best==count) {b[i]=best;continue;}
-				for(byte j=0;j<count;j++)if(votes[j]>votes[best])best=j;
+				double high=votes[best]+fraction*(wide[best]-votes[best])+bias;
+				for(byte j=0;j<count;j++){
+					double score=votes[j]+fraction*(wide[j]-votes[j]);
+					if(score>high){high=score;best=j;}
+				}
 				b[i]=best;
 			}
 		}
 		return b;
 	}
 
-	public static BitmapSource Apply(BitmapSource source,int levels,int simplicity,int fidelity,CancellationToken token,
+	public static BitmapSource Apply(BitmapSource source,int levels,double simplicity,double fidelity,CancellationToken token,
 		System.Collections.Generic.List<int> used=null,PaletteState state=null){
 		int width=source.PixelWidth,height=source.PixelHeight;
 		double longest=Math.Max(width,height);
@@ -133,9 +146,11 @@ static class Filter {
 		byte[] labels=new byte[px.Length];
 		for(int i=0;i<px.Length;i++) labels[i]=((uint)px[i]>>24)==0?(byte)levels:map[Key(px[i])];
 		token.ThrowIfCancellationRequested();
-		int radius=1+(simplicity+3-fidelity)/3;
-		int passes=(simplicity==0 && fidelity==3)?0:1+simplicity/5+(3-fidelity);
-		for(int i=0;i<passes;i++)labels=Smooth(labels,w,h,radius,levels,token);
+		double amount=simplicity+3-fidelity;
+		double radius=Math.Min(1,amount)+amount/3;
+		double passes=1+simplicity/5+(3-fidelity);
+		for(int i=0;radius>0 && i<passes;i++)
+			labels=Smooth(labels,w,h,radius,Math.Min(1,passes-i),levels,token);
 		int[] result=new int[checked(width*height)];
 		source.CopyPixels(result,width*4,0);
 		// Fordel vægten mellem nabopixels og vælg den stærkeste farve. Det giver skrå kanter uden nye blandingsfarver.
