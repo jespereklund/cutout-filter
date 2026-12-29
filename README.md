@@ -20,7 +20,7 @@ Appen er lavet med **vibe coding med ChatGPT**. Funktionerne er udviklet og just
 
 **Kantforenkling** og **Kantpræcision** kan justeres trinløst. Brug piletasterne til at ændre værdien med 0,01 ad gangen.
 
-Under **Brugte farver** kan du se en farveprøve, en præcis hex-kode og et CSS-farvenavn for hver farve i resultatet. Tegnet ≈ betyder, at navnet er det nærmeste match. Klik på en farvekode for at kopiere den til udklipsholderen med `#` foran, fx `#FF0000`.
+Klik på **Brugte farver** for at folde paletten sammen eller ud. For hver farve kan du se en farveprøve, en præcis hex-kode og et CSS-farvenavn for hver farve i resultatet. Tegnet ≈ betyder, at navnet er det nærmeste match. Klik på en farvekode for at kopiere den til udklipsholderen med `#` foran, fx `#FF0000`.
 
 ## Skift en farve
 

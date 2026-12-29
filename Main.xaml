@@ -44,34 +44,40 @@
 					<TextBlock Text="Hold mellemrum nede for at sammenligne." TextWrapping="Wrap" Foreground="#AAB1BB" Margin="0,10"/>
 					<StackPanel Name="PalettePanel" Visibility="Collapsed">
 						<Border Height="1" Background="#3A4049" Margin="0,4,0,10"/>
-						<DockPanel>
-							<TextBlock Text="Brugte farver" FontSize="17" FontWeight="SemiBold"/>
-							<TextBlock Name="CopyStatus" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="#FFAD77"/>
-						</DockPanel>
-						<TextBlock Text="≈ nærmeste CSS-navn" Foreground="#AAB1BB" FontSize="12" Margin="0,2,0,6"/>
-						<!-- Hver række har to knapper. Farvefeltet åbner farvevælgeren, og hex-koden kopierer værdien. -->
-						<ItemsControl Name="Palette">
-							<ItemsControl.ItemTemplate>
-								<DataTemplate>
-									<DockPanel Margin="0,3" Height="26">
-										<Button Tag="Edit" Background="{Binding Sample}" Padding="0" Width="32" Margin="0,0,9,0"
-											ToolTip="Vælg en anden farve" AutomationProperties.Name="Skift farve"
-											IsEnabled="{Binding IsEnabled, ElementName=Save}">
-											<Border BorderBrush="#80FFFFFF" BorderThickness="1" CornerRadius="7" Width="32" Height="26"/>
-										</Button>
-										<Button DockPanel.Dock="Right" Padding="6,3" ToolTip="Kopiér farvekoden" AutomationProperties.Name="{Binding Hex, StringFormat='Kopiér {0}'}">
-											<StackPanel Orientation="Horizontal">
-												<TextBlock Text="{Binding Hex}" FontFamily="Consolas" FontSize="13" VerticalAlignment="Center"/>
-												<Path Margin="6,0,0,0" Stroke="#FFAD77" StrokeThickness="1.3" Data="M4,4 H12 V14 H4 Z M1,10 V1 H9" VerticalAlignment="Center"/>
-											</StackPanel>
-										</Button>
-										<TextBlock Text="{Binding Label}" Foreground="White" FontSize="13" VerticalAlignment="Center"/>
-									</DockPanel>
-								</DataTemplate>
-							</ItemsControl.ItemTemplate>
-						</ItemsControl>
-						<Button Name="ExportColors" Content="Eksportér farver som JSON…" Margin="0,10,0,4"
-							IsEnabled="{Binding IsEnabled, ElementName=Save}"/>
+						<Expander Name="PaletteExpander" IsExpanded="True" Foreground="#F6F5ED" HorizontalContentAlignment="Stretch">
+							<Expander.Header>
+								<TextBlock Text="Brugte farver" Foreground="#F6F5ED" FontSize="17" FontWeight="SemiBold" Cursor="Hand"/>
+							</Expander.Header>
+							<StackPanel>
+								<DockPanel Margin="0,2,0,6">
+									<TextBlock Text="≈ nærmeste CSS-navn" Foreground="#AAB1BB" FontSize="12"/>
+									<TextBlock Name="CopyStatus" HorizontalAlignment="Right" FontSize="12" Foreground="#FFAD77"/>
+								</DockPanel>
+								<!-- Hver række har to knapper. Farvefeltet åbner farvevælgeren, og hex-koden kopierer værdien. -->
+								<ItemsControl Name="Palette">
+									<ItemsControl.ItemTemplate>
+										<DataTemplate>
+											<DockPanel Margin="0,3" Height="26">
+												<Button Tag="Edit" Background="{Binding Sample}" Padding="0" Width="32" Margin="0,0,9,0"
+													ToolTip="Vælg en anden farve" AutomationProperties.Name="Skift farve"
+													IsEnabled="{Binding IsEnabled, ElementName=Save}">
+													<Border BorderBrush="#80FFFFFF" BorderThickness="1" CornerRadius="7" Width="32" Height="26"/>
+												</Button>
+												<Button DockPanel.Dock="Right" Padding="6,3" ToolTip="Kopiér farvekoden" AutomationProperties.Name="{Binding Hex, StringFormat='Kopiér {0}'}">
+													<StackPanel Orientation="Horizontal">
+														<TextBlock Text="{Binding Hex}" FontFamily="Consolas" FontSize="13" VerticalAlignment="Center"/>
+														<Path Margin="6,0,0,0" Stroke="#FFAD77" StrokeThickness="1.3" Data="M4,4 H12 V14 H4 Z M1,10 V1 H9" VerticalAlignment="Center"/>
+													</StackPanel>
+												</Button>
+												<TextBlock Text="{Binding Label}" Foreground="White" FontSize="13" VerticalAlignment="Center"/>
+											</DockPanel>
+										</DataTemplate>
+									</ItemsControl.ItemTemplate>
+								</ItemsControl>
+								<Button Name="ExportColors" Content="Eksportér farver som JSON…" Margin="0,10,0,4"
+									IsEnabled="{Binding IsEnabled, ElementName=Save}"/>
+							</StackPanel>
+						</Expander>
 					</StackPanel>
 				</StackPanel>
 			</ScrollViewer>

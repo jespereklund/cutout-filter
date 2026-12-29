@@ -191,6 +191,7 @@ class App {
 	// Under kopieringen opdateres tallene ved skyderne uden at starte tre separate filterberegninger.
 	void CopySettings(App other){
 		importing=true;
+		Find<Expander>("PaletteExpander").IsExpanded=other.Find<Expander>("PaletteExpander").IsExpanded;
 		levels.Value=Step(other.levels);simple.Value=other.simple.Value;detail.Value=other.detail.Value;
 		importing=false;
 	}
@@ -235,7 +236,7 @@ class App {
 		compare.Checked+=delegate{Show();};compare.Unchecked+=delegate{Show();};
 		win.Drop+=(s,e)=>{var files=e.Data.GetData(DataFormats.FileDrop) as string[];if(files!=null && files.Length>0)Load(files[0]);};
 		win.PreviewKeyDown+=(s,e)=>{
-			if(e.Key==Key.Space && original!=null){held=true;Show();e.Handled=true;}
+			if(e.Key==Key.Space && original!=null && !(e.OriginalSource is ToggleButton && ((ToggleButton)e.OriginalSource).TemplatedParent is Expander)){held=true;Show();e.Handled=true;}
 			if(Keyboard.Modifiers!=ModifierKeys.Control || e.IsRepeat)return;
 			if(e.Key==Key.O)Attempt("Kunne ikke vælge billede",Choose);
 			if(e.Key==Key.S && !configuring && save.IsEnabled)Attempt("Kunne ikke gemme billedet",Save);
@@ -471,6 +472,7 @@ class App {
 		WriteErrorSuppressed = 23,
 		OriginalFileChangedOnFailure = 24,
 		FileReplacementFailed = 25,
+		PaletteExpansionMismatch = 26,
 	}
 
 	TestExitCode Test(){
@@ -498,9 +500,15 @@ class App {
 		if(new Swatch(0xff0000).Label!="Red" || new Swatch(0xfe0000).Label!="≈ Red" ||
 			new Swatch(0x0000ff).Hex!="#0000FF")return TestExitCode.InvalidSwatchDescription;
 		SetColors(new List<int>{0xff0000,0x0000ff});
+		var expander=Find<Expander>("PaletteExpander");
+		if(!expander.IsExpanded)return TestExitCode.PaletteExpansionMismatch;
 		var setup=new App(true);
+		setup.Find<Expander>("PaletteExpander").IsExpanded=false;
 		setup.levels.Value=20;setup.simple.Value=2.35;setup.detail.Value=2.75;
 		CopySettings(setup);
+		SetColors(new List<int>{0xff0000,0x0000ff});
+		if(expander.IsExpanded)return TestExitCode.PaletteExpansionMismatch;
+		expander.IsExpanded=true;
 		if(Find<TextBlock>("S").Text!=(2.35).ToString() || Find<TextBlock>("F").Text!=(2.75).ToString())return TestExitCode.EdgeLabelMismatch;
 		if(levels.Value!=20 || simple.Value!=2.35 || detail.Value!=2.75 ||
 			!setup.save.IsDefault || setup.save.IsEnabled || !setup.Find<Button>("Cancel").IsCancel)return TestExitCode.InvalidDialogSettings;
