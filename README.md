@@ -22,6 +22,12 @@ Appen er lavet med **vibe coding med ChatGPT**. Funktionerne er udviklet og just
 
 Klik på **Brugte farver** for at folde paletten sammen eller ud. For hver farve kan du se en farveprøve, en præcis hex-kode og et CSS-farvenavn for hver farve i resultatet. Tegnet ≈ betyder, at navnet er det nærmeste match. Klik på en farvekode for at kopiere den til udklipsholderen med `#` foran, fx `#FF0000`.
 
+## Kontur
+
+Sæt flueben i **Kontur** ved siden af **BW** for at tegne en tre pixels bred, helt hvid streg (#FFFFFF) mellem felterne på sort baggrund. Gennemsigtige områder får også sort baggrund. Stregbredden gælder i billedets originale opløsning.
+
+Fjern fluebenet i **Kontur** for at se eller redigere dine farver. Skiftet bevarer paletten og BW-indstillingen.
+
 ## Skift en farve
 
 Slå **BW (gråtoner)** til for at vise både automatiske og manuelt valgte farver i gråtoner. Klik på et farvefelt for at justere gråtonen fra sort (0) til hvid (255), og tryk **OK**. PNG og JSON bruger den viste palet.

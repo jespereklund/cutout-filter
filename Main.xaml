@@ -38,8 +38,12 @@
 					<Slider Name="Simple" IsSnapToTickEnabled="False" SmallChange="0.01" LargeChange="0.1" Minimum="0" Maximum="10" Value="5" ToolTip="Højere værdier giver større, enklere flader"/>
 					<DockPanel><TextBlock Text="Kantpræcision"/><TextBlock Name="F" HorizontalAlignment="Right" Foreground="#FFAD77"/></DockPanel>
 					<Slider Name="Detail" IsSnapToTickEnabled="False" SmallChange="0.01" LargeChange="0.1" Minimum="1" Maximum="3" Value="2" ToolTip="Højere værdier bevarer flere detaljer"/>
-					<CheckBox Name="BW" Content="BW (gråtoner)" Foreground="White" Margin="0,0,0,16"
-						ToolTip="Vis paletten i gråtoner, og rediger hver tone med en skyder"/>
+					<StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+						<CheckBox Name="BW" Content="BW (gråtoner)" Foreground="White" Margin="0,0,24,0"
+							ToolTip="Vis paletten i gråtoner, og rediger hver tone med en skyder"/>
+						<CheckBox Name="Contour" Content="Kontur" Foreground="White"
+							ToolTip="Vis hvide konturer på sort baggrund"/>
+					</StackPanel>
 					<Button Name="Reset" Content="Nulstil indstillinger"/>
 					<Border Height="1" Background="#3A4049" Margin="0,14"/>
 					<CheckBox Name="Compare" Foreground="White" Content="Vis original" IsEnabled="False"/>
@@ -60,7 +64,7 @@
 									<ItemsControl.ItemTemplate>
 										<DataTemplate>
 											<DockPanel Margin="0,3" Height="26">
-												<Button Tag="Edit" Background="{Binding Sample}" Padding="0" Width="32" Margin="0,0,9,0"
+												<Button Name="EditSwatch" Tag="Edit" Background="{Binding Sample}" Padding="0" Width="32" Margin="0,0,9,0"
 													ToolTip="Vælg en anden farve" AutomationProperties.Name="Skift farve"
 													IsEnabled="{Binding IsEnabled, ElementName=Save}">
 													<Border BorderBrush="#80FFFFFF" BorderThickness="1" CornerRadius="7" Width="32" Height="26"/>
@@ -73,6 +77,12 @@
 												</Button>
 												<TextBlock Text="{Binding Label}" Foreground="White" FontSize="13" VerticalAlignment="Center"/>
 											</DockPanel>
+											<DataTemplate.Triggers>
+												<DataTrigger Binding="{Binding IsChecked, ElementName=Contour}" Value="True">
+													<Setter TargetName="EditSwatch" Property="IsEnabled" Value="False"/>
+													<Setter TargetName="EditSwatch" Property="Cursor" Value="Arrow"/>
+												</DataTrigger>
+											</DataTemplate.Triggers>
 										</DataTemplate>
 									</ItemsControl.ItemTemplate>
 								</ItemsControl>

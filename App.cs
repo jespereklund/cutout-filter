@@ -95,7 +95,7 @@ class App {
 		return (dialog.ShowDialog()==true?Step(slider):initial)*0x010101;
 	}
 	void EditColor(Swatch swatch){
-		if(!save.IsEnabled || paletteState==null)return;
+		if(!save.IsEnabled || paletteState==null || contourBox.IsChecked==true)return;
 		var c=swatch.Sample.Color;
 		int before=(c.R<<16)|(c.G<<8)|c.B,after;
 		bool gray=bw.IsChecked==true;
@@ -177,9 +177,13 @@ class App {
 	Image preview;
 	Slider levels,simple,detail;
 	CheckBox compare,bw;
+	CheckBox contourBox;
 	Button save;
 	TextBlock status;
 	BitmapSource original,filtered;
+	bool filteredIsContour;
+	BitmapSource contourSource,contourPreview;
+	CancellationTokenSource resizing;
 	string file;
 	bool held, configuring, importing;
 	CancellationTokenSource pending;
@@ -220,6 +224,7 @@ class App {
 		if(pending!=null)pending.Cancel();
 		CopySettings(dialog);
 		original=dialog.original;filtered=dialog.filtered;file=dialog.file;
+		filteredIsContour=dialog.filteredIsContour;
 		paletteState=dialog.paletteState;
 		customColors=dialog.customColors;
 		SetColors(dialog.usedColors);
@@ -234,6 +239,7 @@ class App {
 		importing=true;
 		Find<Expander>("PaletteExpander").IsExpanded=other.Find<Expander>("PaletteExpander").IsExpanded;
 		bw.IsChecked=other.bw.IsChecked;
+		contourBox.IsChecked=other.contourBox.IsChecked;
 		levels.Value=Step(other.levels);simple.Value=other.simple.Value;detail.Value=other.detail.Value;
 		importing=false;
 	}
@@ -242,9 +248,13 @@ class App {
 		using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Main.xaml"))
 			win=(Window)XamlReader.Load(stream);
 		preview=Find<Image>("Preview");status=Find<TextBlock>("Status");
+		((Grid)preview.Parent).SizeChanged+=delegate{if(filteredIsContour)Show();};
 		levels=Find<Slider>("Levels"); simple=Find<Slider>("Simple"); detail=Find<Slider>("Detail");
 		save=Find<Button>("Save"); compare=Find<CheckBox>("Compare");
 		bw=Find<CheckBox>("BW");
+		contourBox=Find<CheckBox>("Contour");
+		contourBox.Checked+=ChangeMode;
+		contourBox.Unchecked+=ChangeMode;
 		bw.Checked+=ChangeMode;
 		bw.Unchecked+=ChangeMode;
 		Find<ItemsControl>("Palette").AddHandler(Button.ClickEvent,new RoutedEventHandler(PaletteClick));
@@ -265,6 +275,7 @@ class App {
 			customColors=false;
 			importing=true;
 			levels.Value=5;simple.Value=5;detail.Value=2;bw.IsChecked=false;
+			contourBox.IsChecked=false;
 			importing=false;
 			Update();
 		};
@@ -277,11 +288,11 @@ class App {
 			var cancel=Find<Button>("Cancel");
 			cancel.Visibility=Visibility.Visible;cancel.IsCancel=true;
 		}else save.Click+=delegate{Attempt("Kunne ikke gemme billedet",Save);};
-		win.Closed+=delegate{opening++;if(pending!=null)pending.Cancel();};
+		win.Closed+=delegate{opening++;if(pending!=null)pending.Cancel();if(resizing!=null)resizing.Cancel();};
 		compare.Checked+=delegate{Show();};compare.Unchecked+=delegate{Show();};
 		win.Drop+=(s,e)=>{var files=e.Data.GetData(DataFormats.FileDrop) as string[];if(files!=null && files.Length>0)Load(files[0]);};
 		win.PreviewKeyDown+=(s,e)=>{
-			if(e.Key==Key.Space && original!=null && e.OriginalSource!=bw && !(e.OriginalSource is ToggleButton && ((ToggleButton)e.OriginalSource).TemplatedParent is Expander)){held=true;Show();e.Handled=true;}
+			if(e.Key==Key.Space && original!=null && e.OriginalSource!=contourBox && e.OriginalSource!=bw && !(e.OriginalSource is ToggleButton && ((ToggleButton)e.OriginalSource).TemplatedParent is Expander)){held=true;Show();e.Handled=true;}
 			if(Keyboard.Modifiers!=ModifierKeys.Control || e.IsRepeat)return;
 			if(e.Key==Key.O)Attempt("Kunne ikke vælge billede",Choose);
 			if(e.Key==Key.S && !configuring && save.IsEnabled)Attempt("Kunne ikke gemme billedet",Save);
@@ -425,10 +436,63 @@ class App {
 		status.Text=title;
 		MessageBox.Show(win,Explain(ex),title,MessageBoxButton.OK,MessageBoxImage.Warning);
 	}
-	void Show(){preview.Source=held || compare.IsChecked==true?original:filtered??original;}
+	// Bevar en hvid pixel, hvis bare én del af konturen rammer den i den lille visning.
+	static BitmapSource ReduceContour(BitmapSource source,int w,int h,CancellationToken token){
+		int width=source.PixelWidth,height=source.PixelHeight;
+		int[] xMap=new int[width];
+		for(int x=0;x<width;x++)xMap[x]=x*w/width;
+		byte[] mask=new byte[w*h];
+		int[] strip=new int[width*Math.Min(64,height)];
+		for(int top=0;top<height;top+=64){
+			token.ThrowIfCancellationRequested();
+			int rows=Math.Min(64,height-top);
+			source.CopyPixels(new Int32Rect(0,top,width,rows),strip,width*4,0);
+			for(int y=0;y<rows;y++){
+				int dest=(top+y)*h/height*w;
+				for(int x=0;x<width;x++)
+					if(strip[y*width+x]==-1)mask[dest+xMap[x]]=255;
+			}
+		}
+		var result=BitmapSource.Create(w,h,96,96,PixelFormats.Gray8,null,mask,w);
+		result.Freeze();
+		return result;
+	}
+	async void Show(){
+		if(resizing!=null)resizing.Cancel();
+		if(contourSource!=filtered){contourSource=null;contourPreview=null;}
+		bool showFilter=!held && compare.IsChecked!=true && filtered!=null;
+		bool contour=showFilter && filteredIsContour;
+		RenderOptions.SetBitmapScalingMode(preview,contour?BitmapScalingMode.NearestNeighbor:BitmapScalingMode.HighQuality);
+		if(!contour){preview.Source=showFilter?filtered:original;return;}
+		var source=filtered;
+		var area=(Grid)preview.Parent;
+		var host=PresentationSource.FromVisual(preview);
+		double dpi=host==null?1:host.CompositionTarget.TransformToDevice.M11;
+		double scale=dpi*Math.Min(area.ActualWidth/source.Width,area.ActualHeight/source.Height);
+		int w=Math.Max(1,(int)(source.Width*scale)),h=Math.Max(1,(int)(source.Height*scale));
+		if(scale<=0 || (w>=source.PixelWidth && h>=source.PixelHeight)){preview.Source=source;return;}
+		w=Math.Min(w,source.PixelWidth);
+		h=Math.Min(h,source.PixelHeight);
+		if(contourPreview!=null && contourPreview.PixelWidth==w && contourPreview.PixelHeight==h){
+			preview.Source=contourPreview;
+			return;
+		}
+		preview.Source=contourPreview??source;
+		var job=resizing=new CancellationTokenSource();
+		var token=job.Token;
+		try{
+			if(contourPreview!=null)await Task.Delay(80,token);
+			var small=await Task.Run(()=>ReduceContour(source,w,h,token),token);
+			if(token.IsCancellationRequested)return;
+			contourSource=source;
+			preview.Source=contourPreview=small;
+		}catch(OperationCanceledException){}
+		finally{if(resizing==job)resizing=null;job.Dispose();}
+	}
 	async void Update(){
 		int n=Step(levels);
 		bool gray=bw.IsChecked==true;
+		bool contour=contourBox.IsChecked==true;
 		double s=simple.Value,f=detail.Value;
 		Find<TextBlock>("N").Text=n.ToString();Find<TextBlock>("S").Text=s.ToString("0.##");Find<TextBlock>("F").Text=f.ToString("0.##");
 		if(original==null || importing || loading)return;
@@ -446,11 +510,12 @@ class App {
 			BitmapSource result;
 			await imageWork.WaitAsync(token);
 			try{
-				result=await Task.Run(()=>Filter.Apply(src,n,s,f,token,colors,state,gray),token);
+				result=await Task.Run(()=>Filter.Apply(src,n,s,f,token,colors,state,gray,contour),token);
 			}finally{imageWork.Release();}
 			if(token.IsCancellationRequested)return;
 			paletteState=state;
 			SetColors(colors);
+			filteredIsContour=contour;
 			filtered=result;Show();save.IsEnabled=true;
 			status.Text=Path.GetFileName(file)+"     "+src.PixelWidth+" × "+src.PixelHeight+" px";
 		}catch(Exception ex){
@@ -526,6 +591,8 @@ class App {
 		PaletteExpansionMismatch = 26,
 		GrayControlMismatch = 27,
 		GrayPaletteMismatch = 28,
+		ContourMismatch = 29,
+		BrokenContourPreview = 30,
 	}
 
 	TestExitCode Test(){
@@ -557,9 +624,12 @@ class App {
 		if(!expander.IsExpanded)return TestExitCode.PaletteExpansionMismatch;
 		var setup=new App(true);
 		setup.bw.IsChecked=true;
+		setup.contourBox.IsChecked=true;
 		setup.Find<Expander>("PaletteExpander").IsExpanded=false;
 		setup.levels.Value=20;setup.simple.Value=2.35;setup.detail.Value=2.75;
 		CopySettings(setup);
+		if(contourBox.IsChecked!=true)return TestExitCode.ContourMismatch;
+		contourBox.IsChecked=false;
 		Slider tone;
 		var grayDialog=GrayDialog(128,out tone);
 		grayDialog.Measure(new Size(360,400));
@@ -606,6 +676,28 @@ class App {
 		grays.Clear();
 		Filter.Apply(testImage,2,5,2,CancellationToken.None,grays,state,true).CopyPixels(twoTone,1600,0);
 		if(twoTone[10]!=0x7fffffff || !grays.Contains(0xffffff) || grays.Contains(0x123456))return TestExitCode.GrayPaletteMismatch;
+		var ink=new List<int>();
+		Filter.Apply(testImage,2,0,3,CancellationToken.None,ink,state,true,true).CopyPixels(twoTone,1600,0);
+		if(ink.Count!=2 || ink[0]!=0 || ink[1]!=0xffffff)return TestExitCode.ContourMismatch;
+		for(int i=0;i<twoTone.Length;i++)
+			if(twoTone[i]!=(Math.Abs(i%400-199)<=1?-1:unchecked((int)0xff000000)))return TestExitCode.ContourMismatch;
+		int[] bands={0,0x123456,-1,-1,-1,-1};
+		var horizontal=BitmapSource.Create(2,3,96,96,PixelFormats.Bgra32,null,bands,8);
+		Filter.Apply(horizontal,2,0,3,CancellationToken.None,contour:true).CopyPixels(bands,8,0);
+		for(int i=0;i<bands.Length;i++)
+			if(bands[i]!=(i<4?-1:unchecked((int)0xff000000)))return TestExitCode.ContourMismatch;
+		// En skrå grænse skal stadig hænge sammen ved kraftig nedskalering.
+		var diagonal=new int[401*401];
+		for(int i=0;i<diagonal.Length;i++)diagonal[i]=i%401<i/401?-1:unchecked((int)0xff000000);
+		var split=BitmapSource.Create(401,401,96,96,PixelFormats.Bgra32,null,diagonal,401*4);
+		var outline=Filter.Apply(split,2,0,3,CancellationToken.None,contour:true);
+		var reduced=ReduceContour(outline,37,37,CancellationToken.None);
+		byte[] mask=new byte[37*37];
+		reduced.CopyPixels(mask,37,0);
+		for(int y=0;y<37;y++){
+			if(mask[y*37+y]!=255 || (y>0 && mask[y*37+y-1]!=255))return TestExitCode.BrokenContourPreview;
+			if(y>2 && mask[y*37]!=0)return TestExitCode.BrokenContourPreview;
+		}
 		foreach(int edge in new[]{0,5,10}){
 			var actual=new List<int>();
 			var edited=Filter.Apply(testImage,2,edge,3-edge/5,CancellationToken.None,actual,state);

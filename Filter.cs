@@ -137,8 +137,43 @@ static class Filter {
 		return b;
 	}
 
+	static int Field(int pixel){
+		return (pixel>>24)==0?-1:pixel&0xffffff;
+	}
+	static int DrawContours(int[] pixels,int width,CancellationToken token){
+		const int White=unchecked((int)0xffffffff),Black=unchecked((int)0xff000000);
+		// Sammenlign kun med højre og nederste nabo, så hver grænse tegnes én gang.
+		// Begge naboer har stadig deres oprindelige farve, når vi overskriver feltet.
+		for(int row=0;row<pixels.Length;row+=width){
+			token.ThrowIfCancellationRequested();
+			for(int i=row;i<row+width;i++){
+				int color=Field(pixels[i]);
+				bool edge=(i+1<row+width && color!=Field(pixels[i+1]))
+					|| (i+width<pixels.Length && color!=Field(pixels[i+width]));
+				pixels[i]=edge?White:Black;
+			}
+		}
+		// Udvid én pixel på hver side. Gem kun den oprindelige kant, så stregen ikke vokser videre.
+		var above=new bool[width];
+		int white=0;
+		for(int row=0;row<pixels.Length;row+=width){
+			token.ThrowIfCancellationRequested();
+			bool left=false;
+			for(int x=0;x<width;x++){
+				int i=row+x;
+				bool center=pixels[i]==White;
+				if(center || left || above[x] || (x+1<width && pixels[i+1]==White)
+					|| (i+width<pixels.Length && pixels[i+width]==White)){
+					pixels[i]=White;
+					white++;
+				}
+				left=above[x]=center;
+			}
+		}
+		return white;
+	}
 	public static BitmapSource Apply(BitmapSource source,int levels,double simplicity,double fidelity,CancellationToken token,
-		System.Collections.Generic.List<int> used=null,PaletteState state=null,bool bw=false){
+		System.Collections.Generic.List<int> used=null,PaletteState state=null,bool bw=false,bool contour=false){
 		int width=source.PixelWidth,height=source.PixelHeight;
 		double longest=Math.Max(width,height);
 		// Større kantforenkling reducerer arbejdsbilledets opløsning. Resultatet tegnes stadig i originalens størrelse.
@@ -200,14 +235,20 @@ static class Filter {
 				result[i]=alpha|palette[best];
 			}
 		}
-		var output=BitmapSource.Create(width,height,source.DpiX,source.DpiY,PixelFormats.Bgra32,null,result,width*4);
-		if(used!=null){
+		if(contour){
+			int white=DrawContours(result,width,token);
+			if(used!=null){
+				if(white<result.Length)used.Add(0);
+				if(white>0)used.Insert(white>result.Length-white?0:1,0xffffff);
+			}
+		}else if(used!=null){
 			// Sortér en kopi efter antal pixels. Den oprindelige rækkefølge skal fortsat passe til Map.
 			palette=(int[])palette.Clone();
 			Array.Sort(counts,palette);
 			for(int i=levels-1;i>=0 && counts[i]>0;i--)
 				if(!used.Contains(palette[i]))used.Add(palette[i]);
 		}
+		var output=BitmapSource.Create(width,height,source.DpiX,source.DpiY,PixelFormats.Bgra32,null,result,width*4);
 		output.Freeze();
 		return output;
 	}
