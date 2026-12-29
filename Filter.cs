@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Threading;
+using System.Collections.Generic;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
@@ -15,6 +16,22 @@ static class Filter {
 		}
 		public int[] PaletteFor(bool bw){
 			return bw?(grayColors??Array.ConvertAll(Colors,Gray)):Colors;
+		}
+		public PaletteState Randomize(Random random,bool bw){
+			var current=PaletteFor(bw);
+			var taken=new HashSet<int>(current);
+			var replacements=new Dictionary<int,int>();
+			// Felter med samme farve skal stadig høre sammen efter farveskiftet.
+			foreach(int color in current){
+				if(replacements.ContainsKey(color))continue;
+				int next;
+				do{
+					next=bw?random.Next(256)*0x010101:random.Next(0x1000000);
+				}while(!taken.Add(next));
+				replacements[color]=next;
+			}
+			var values=Array.ConvertAll(current,c=>replacements[c]);
+			return new PaletteState{Map=Map,Colors=bw?Colors:values,grayColors=bw?values:null};
 		}
 		public PaletteState Replace(int from,int to,bool bw=false){
 			// Begge paletter deler de samme områder. En gråtoneændring bevarer RGB-farverne.

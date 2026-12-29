@@ -53,6 +53,7 @@ class App {
 	int copyVersion;
 	Filter.PaletteState paletteState;
 	bool customColors;
+	static readonly Random random=new Random();
 	sealed class DialogOwner : Forms.IWin32Window {
 		public IntPtr Handle {get;private set;}
 		public DialogOwner(Window window){Handle=new System.Windows.Interop.WindowInteropHelper(window).Handle;}
@@ -109,7 +110,10 @@ class App {
 			}
 		}
 		if(before==after)return;
-		paletteState=paletteState.Replace(before,after,gray);
+		ApplyPalette(paletteState.Replace(before,after,gray));
+	}
+	void ApplyPalette(Filter.PaletteState palette){
+		paletteState=palette;
 		customColors=true;
 		compare.IsChecked=false;
 		Update();
@@ -137,6 +141,7 @@ class App {
 	void SetColors(List<int> colors){
 		Find<TextBlock>("CopyStatus").Text="";
 		usedColors=colors;
+		UpdateRandomButton();
 		Find<ItemsControl>("Palette").ItemsSource=colors.ConvertAll(rgb=>new Swatch(rgb));
 		Find<StackPanel>("PalettePanel").Visibility=colors.Count==0?Visibility.Collapsed:Visibility.Visible;
 	}
@@ -271,6 +276,10 @@ class App {
 				Update();
 			};
 		}
+		Find<Button>("Randomize").Click+=delegate{
+			ApplyPalette(paletteState.Randomize(random,bw.IsChecked==true));
+		};
+		save.IsEnabledChanged+=delegate{UpdateRandomButton();};
 		Find<Button>("Reset").Click+=delegate{
 			customColors=false;
 			importing=true;
@@ -301,7 +310,14 @@ class App {
 		win.Deactivated+=delegate{held=false;Show();};
 		Update();
 	}
+	void UpdateRandomButton(){
+		var button=Find<Button>("Randomize");
+		button.Content=bw.IsChecked==true?"Tilfældige gråtoner":"Tilfældige farver";
+		button.IsEnabled=save.IsEnabled && usedColors.Count>0 && contourBox.IsChecked!=true;
+		button.Opacity=button.IsEnabled?1:0.5;
+	}
 	void ChangeMode(object sender,RoutedEventArgs e){
+		UpdateRandomButton();
 		if(importing)return;
 		compare.IsChecked=false;
 		Update();
@@ -593,6 +609,7 @@ class App {
 		GrayPaletteMismatch = 28,
 		ContourMismatch = 29,
 		BrokenContourPreview = 30,
+		RandomPaletteMismatch = 31,
 	}
 
 	TestExitCode Test(){
@@ -621,11 +638,11 @@ class App {
 			new Swatch(0x0000ff).Hex!="#0000FF")return TestExitCode.InvalidSwatchDescription;
 		SetColors(new List<int>{0xff0000,0x0000ff});
 		var expander=Find<Expander>("PaletteExpander");
-		if(!expander.IsExpanded)return TestExitCode.PaletteExpansionMismatch;
+		if(expander.IsExpanded)return TestExitCode.PaletteExpansionMismatch;
 		var setup=new App(true);
 		setup.bw.IsChecked=true;
 		setup.contourBox.IsChecked=true;
-		setup.Find<Expander>("PaletteExpander").IsExpanded=false;
+		setup.Find<Expander>("PaletteExpander").IsExpanded=true;
 		setup.levels.Value=20;setup.simple.Value=2.35;setup.detail.Value=2.75;
 		CopySettings(setup);
 		if(contourBox.IsChecked!=true)return TestExitCode.ContourMismatch;
@@ -638,8 +655,7 @@ class App {
 		grayDialog.Close();
 		bw.IsChecked=false;
 		SetColors(new List<int>{0xff0000,0x0000ff});
-		if(expander.IsExpanded)return TestExitCode.PaletteExpansionMismatch;
-		expander.IsExpanded=true;
+		if(!expander.IsExpanded)return TestExitCode.PaletteExpansionMismatch;
 		if(Find<TextBlock>("S").Text!=(2.35).ToString() || Find<TextBlock>("F").Text!=(2.75).ToString())return TestExitCode.EdgeLabelMismatch;
 		if(levels.Value!=20 || simple.Value!=2.35 || detail.Value!=2.75 ||
 			!setup.save.IsDefault || setup.save.IsEnabled || !setup.Find<Button>("Cancel").IsCancel)return TestExitCode.InvalidDialogSettings;
@@ -673,6 +689,27 @@ class App {
 			|| !grays.Contains(0x4c4c4c) || !grays.Contains(0x1d1d1d))return TestExitCode.GrayPaletteMismatch;
 		state=state.Replace(0xff0000,0x123456);
 		state=state.Replace(0x2e2e2e,0xffffff,true);
+		var rng=new Random(42);
+		var randomButton=Find<Button>("Randomize");
+		paletteState=state;
+		save.IsEnabled=true;
+		if(!randomButton.IsEnabled)return TestExitCode.RandomPaletteMismatch;
+		randomButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,randomButton));
+		if(!customColors || paletteState==state)return TestExitCode.RandomPaletteMismatch;
+		contourBox.IsChecked=true;
+		if(randomButton.IsEnabled)return TestExitCode.RandomPaletteMismatch;
+		contourBox.IsChecked=false;
+		save.IsEnabled=false;
+		foreach(bool gray in new[]{false,true}){
+			var shuffled=state.Randomize(rng,gray);
+			var values=shuffled.PaletteFor(gray);
+			if(shuffled.Map!=state.Map || values[0]==values[1])return TestExitCode.RandomPaletteMismatch;
+			foreach(int value in values){
+				if(Array.IndexOf(state.PaletteFor(gray),value)>=0 || (gray && value!=(value&255)*0x010101))
+					return TestExitCode.RandomPaletteMismatch;
+			}
+			if(gray && shuffled.Colors!=state.Colors)return TestExitCode.RandomPaletteMismatch;
+		}
 		grays.Clear();
 		Filter.Apply(testImage,2,5,2,CancellationToken.None,grays,state,true).CopyPixels(twoTone,1600,0);
 		if(twoTone[10]!=0x7fffffff || !grays.Contains(0xffffff) || grays.Contains(0x123456))return TestExitCode.GrayPaletteMismatch;

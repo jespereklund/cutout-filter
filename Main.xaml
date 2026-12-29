@@ -44,13 +44,15 @@
 						<CheckBox Name="Contour" Content="Kontur" Foreground="White"
 							ToolTip="Vis hvide konturer på sort baggrund"/>
 					</StackPanel>
+					<Button Name="Randomize" Content="Tilfældige farver" Margin="0,0,0,8" IsEnabled="False"
+						ToolTip="Giv paletten nye farver uden at ændre felternes form"/>
 					<Button Name="Reset" Content="Nulstil indstillinger"/>
 					<Border Height="1" Background="#3A4049" Margin="0,14"/>
 					<CheckBox Name="Compare" Foreground="White" Content="Vis original" IsEnabled="False"/>
 					<TextBlock Text="Hold mellemrum nede for at sammenligne." TextWrapping="Wrap" Foreground="#AAB1BB" Margin="0,10"/>
 					<StackPanel Name="PalettePanel" Visibility="Collapsed">
 						<Border Height="1" Background="#3A4049" Margin="0,4,0,10"/>
-						<Expander Name="PaletteExpander" IsExpanded="True" Foreground="#F6F5ED" HorizontalContentAlignment="Stretch">
+						<Expander Name="PaletteExpander" IsExpanded="False" Foreground="#F6F5ED" HorizontalContentAlignment="Stretch">
 							<Expander.Header>
 								<TextBlock Text="Brugte farver" Foreground="#F6F5ED" FontSize="17" FontWeight="SemiBold" Cursor="Hand"/>
 							</Expander.Header>

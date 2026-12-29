@@ -20,7 +20,7 @@ Appen er lavet med **vibe coding med ChatGPT**. Funktionerne er udviklet og just
 
 **Kantforenkling** og **Kantpræcision** kan justeres trinløst. Brug piletasterne til at ændre værdien med 0,01 ad gangen.
 
-Klik på **Brugte farver** for at folde paletten sammen eller ud. For hver farve kan du se en farveprøve, en præcis hex-kode og et CSS-farvenavn for hver farve i resultatet. Tegnet ≈ betyder, at navnet er det nærmeste match. Klik på en farvekode for at kopiere den til udklipsholderen med `#` foran, fx `#FF0000`.
+Paletten er som standard foldet sammen. Klik på **Brugte farver** for at folde den ud eller sammen. For hver farve kan du se en farveprøve, en præcis hex-kode og et CSS-farvenavn for hver farve i resultatet. Tegnet ≈ betyder, at navnet er det nærmeste match. Klik på en farvekode for at kopiere den til udklipsholderen med `#` foran, fx `#FF0000`.
 
 ## Kontur
 
@@ -29,6 +29,8 @@ Sæt flueben i **Kontur** ved siden af **BW** for at tegne en tre pixels bred, h
 Fjern fluebenet i **Kontur** for at se eller redigere dine farver. Skiftet bevarer paletten og BW-indstillingen.
 
 ## Skift en farve
+
+Klik på **Tilfældige farver** for at give hele paletten nye farver. Felternes form bevares, og felter med samme farve får samme nye farve. Klik igen for at prøve en ny palet. I BW hedder knappen **Tilfældige gråtoner**. Slå **Kontur** fra for at bruge knappen.
 
 Slå **BW (gråtoner)** til for at vise både automatiske og manuelt valgte farver i gråtoner. Klik på et farvefelt for at justere gråtonen fra sort (0) til hvid (255), og tryk **OK**. PNG og JSON bruger den viste palet.
 
