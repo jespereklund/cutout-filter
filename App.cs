@@ -61,7 +61,7 @@ class App {
 	}
 	Window GrayDialog(byte initial,out Slider control){
 		var panel=new StackPanel{Margin=new Thickness(20)};
-		var dialog=new Window{Title="Vælg gråtone",Content=panel,Width=360,
+		var dialog=new Window{Title="Choose a shade of gray",Content=panel,Width=360,
 			SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize,ShowInTaskbar=false,
 			WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=win.Background,Foreground=win.Foreground,
 			FontSize=14};
@@ -73,16 +73,16 @@ class App {
 			Background=new LinearGradientBrush(Colors.Black,Colors.White,0)});
 		var slider=new Slider{Minimum=0,Maximum=255,Value=initial,TickFrequency=1,IsSnapToTickEnabled=true,
 			SmallChange=1,LargeChange=10,IsMoveToPointEnabled=true,Margin=new Thickness(0,3,0,18)};
-		System.Windows.Automation.AutomationProperties.SetName(slider,"Gråtone fra sort til hvid");
+		System.Windows.Automation.AutomationProperties.SetName(slider,"Gray level from black to white");
 		panel.Children.Add(slider);
 		Action refresh=delegate{
 			byte v=(byte)Step(slider);
 			sample.Background=new SolidColorBrush(Color.FromRgb(v,v,v));
-			label.Text="Gråtone "+v+" / 255     #"+(v*0x010101).ToString("X6");
+			label.Text="Gray level "+v+" / 255     #"+(v*0x010101).ToString("X6");
 		};
 		slider.ValueChanged+=delegate{refresh();};
 		refresh();
-		var cancel=new Button{Content="Annuller",IsCancel=true,Margin=new Thickness(0,0,10,0)};
+		var cancel=new Button{Content="Cancel",IsCancel=true,Margin=new Thickness(0,0,10,0)};
 		var ok=new Button{Content="OK",IsDefault=true,MinWidth=80};
 		ok.Click+=delegate{dialog.DialogResult=true;};
 		panel.Children.Add(new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Children={cancel,ok}});
@@ -124,7 +124,7 @@ class App {
 		var color=button==null?null:button.DataContext as Swatch;
 		if(color==null)return;
 		if((string)button.Tag=="Edit"){
-			try{EditColor(color);}catch(Exception ex){Error("Kunne ikke ændre farven",ex);}
+			try{EditColor(color);}catch(Exception ex){Error("Could not change the color",ex);}
 			return;
 		}
 		// Et tidligere klik må ikke fjerne bekræftelsen for en nyere kopiering.
@@ -132,9 +132,9 @@ class App {
 		var feedback=Find<TextBlock>("CopyStatus");
 		try{
 			copyText(color.Hex);
-			feedback.Text=color.Hex+" kopieret";
+			feedback.Text=color.Hex+" copied";
 		}catch(Exception ex){
-			Error("Kunne ikke kopiere til udklipsholderen",ex);
+			Error("Could not copy to the clipboard",ex);
 		}
 		await Task.Delay(2000);
 		if(version==copyVersion)feedback.Text="";
@@ -163,13 +163,13 @@ class App {
 	void ExportColors(){
 		if(!save.IsEnabled || usedColors.Count==0)return;
 		var dialog=new SaveFileDialog{
-			Title="Eksportér farver som JSON",Filter="JSON-fil|*.json",DefaultExt=".json",
-			FileName=Path.GetFileNameWithoutExtension(file)+"-farver.json"
+			Title="Export colors as JSON",Filter="JSON file|*.json",DefaultExt=".json",
+			FileName=Path.GetFileNameWithoutExtension(file)+"-colors.json"
 		};
 		if(dialog.ShowDialog(win)!=true)return;
 		if(!string.Equals(Path.GetExtension(dialog.FileName),".json",StringComparison.OrdinalIgnoreCase)
 			|| string.Equals(Path.GetFullPath(file),dialog.FileName,StringComparison.OrdinalIgnoreCase)){
-			Error("Kunne ikke gemme farverne",new InvalidOperationException("Vælg en ny fil med endelsen .json."));
+			Error("Could not save the colors",new InvalidOperationException("Choose a new file name ending in .json."));
 			return;
 		}
 		try{
@@ -177,8 +177,8 @@ class App {
 				var bytes=System.Text.Encoding.UTF8.GetBytes(PaletteJson(usedColors));
 				output.Write(bytes,0,bytes.Length);
 			});
-			status.Text="Farver gemt i "+dialog.FileName;
-		}catch(Exception ex){Error("Kunne ikke eksportere farverne",ex);}
+			status.Text="Colors saved to "+dialog.FileName;
+		}catch(Exception ex){Error("Could not export the colors",ex);}
 	}
 	Window win;
 	Image preview;
@@ -201,7 +201,7 @@ class App {
 	[STAThread] static int Main(string[] args){
 		try{return Run(args);}
 		catch(Exception ex){
-			MessageBox.Show(Explain(ex),"Cutout kunne ikke fortsætte",MessageBoxButton.OK,MessageBoxImage.Error);
+			MessageBox.Show(Explain(ex),"Cutout could not continue",MessageBoxButton.OK,MessageBoxImage.Error);
 			return 1;
 		}
 	}
@@ -214,7 +214,7 @@ class App {
 			if(reporting)return;
 			reporting=true;
 			try{
-				MessageBox.Show(Explain(e.Exception),"Uventet fejl i Cutout",MessageBoxButton.OK,MessageBoxImage.Error);
+				MessageBox.Show(Explain(e.Exception),"Unexpected error in Cutout",MessageBoxButton.OK,MessageBoxImage.Error);
 				e.Handled=true;
 			}finally{reporting=false;}
 		};
@@ -274,7 +274,7 @@ class App {
 		bw.Checked+=ChangeMode;
 		bw.Unchecked+=ChangeMode;
 		Find<ItemsControl>("Palette").AddHandler(Button.ClickEvent,new RoutedEventHandler(PaletteClick));
-		Find<Button>("ExportColors").Click+=delegate{Attempt("Kunne ikke eksportere farverne",ExportColors);};
+		Find<Button>("ExportColors").Click+=delegate{Attempt("Could not export the colors",ExportColors);};
 		foreach(var slider in new[]{levels,simple,detail}){
 			slider.AddHandler(Mouse.PreviewMouseDownEvent,new MouseButtonEventHandler(StartDrag),true);
 			slider.PreviewMouseMove+=MoveDrag;
@@ -300,23 +300,23 @@ class App {
 			importing=false;
 			Update();
 		};
-		foreach(string name in new[]{"Open","Choose"})Find<Button>(name).Click+=delegate{Attempt("Kunne ikke vælge billede",Choose);};
+		foreach(string name in new[]{"Open","Choose"})Find<Button>(name).Click+=delegate{Attempt("Could not select an image",Choose);};
 		if(setup){
-			win.Title="Cutout – Vælg billede og filterindstillinger";
-			save.Content="OK – Anvend filter";
+			win.Title="Cutout – Choose an image and adjust filter settings";
+			save.Content="Apply filter";
 			save.IsDefault=true;
 			save.Click+=delegate{win.DialogResult=true;};
 			var cancel=Find<Button>("Cancel");
 			cancel.Visibility=Visibility.Visible;cancel.IsCancel=true;
-		}else save.Click+=delegate{Attempt("Kunne ikke gemme billedet",Save);};
+		}else save.Click+=delegate{Attempt("Could not save the image",Save);};
 		win.Closed+=delegate{opening++;if(pending!=null)pending.Cancel();if(resizing!=null)resizing.Cancel();};
 		compare.Checked+=delegate{Show();};compare.Unchecked+=delegate{Show();};
 		win.Drop+=(s,e)=>{var files=e.Data.GetData(DataFormats.FileDrop) as string[];if(files!=null && files.Length>0)Load(files[0]);};
 		win.PreviewKeyDown+=(s,e)=>{
 			if(e.Key==Key.Space && original!=null && e.OriginalSource!=numbers && e.OriginalSource!=contourBox && e.OriginalSource!=bw && !(e.OriginalSource is ToggleButton && ((ToggleButton)e.OriginalSource).TemplatedParent is Expander)){held=true;Show();e.Handled=true;}
 			if(Keyboard.Modifiers!=ModifierKeys.Control || e.IsRepeat)return;
-			if(e.Key==Key.O)Attempt("Kunne ikke vælge billede",Choose);
-			if(e.Key==Key.S && !configuring && save.IsEnabled)Attempt("Kunne ikke gemme billedet",Save);
+			if(e.Key==Key.O)Attempt("Could not select an image",Choose);
+			if(e.Key==Key.S && !configuring && save.IsEnabled)Attempt("Could not save the image",Save);
 		};
 		win.PreviewKeyUp+=(s,e)=>{if(e.Key==Key.Space){held=false;Show();}};
 		win.Deactivated+=delegate{held=false;Show();};
@@ -324,7 +324,7 @@ class App {
 	}
 	void UpdateRandomButton(){
 		var button=Find<Button>("Randomize");
-		button.Content=bw.IsChecked==true?"Tilfældige gråtoner":"Tilfældige farver";
+		button.Content=bw.IsChecked==true?"Randomize shades of gray":"Randomize colors";
 		button.IsEnabled=save.IsEnabled && usedColors.Count>0 && contourBox.IsChecked!=true;
 		button.Opacity=button.IsEnabled?1:0.5;
 	}
@@ -366,7 +366,7 @@ class App {
 	}
 	void Choose(){
 		if(!configuring){Configure(null);return;}
-		var dialog=new OpenFileDialog{Filter="Billeder|*.jpg;*.jpeg;*.png;*.bmp;*.tif;*.tiff|Alle filer|*.*"};
+		var dialog=new OpenFileDialog{Title="Open image",Filter="Images|*.jpg;*.jpeg;*.png;*.bmp;*.tif;*.tiff|All files|*.*"};
 		if(dialog.ShowDialog(win)==true)Load(dialog.FileName);
 	}
 	// Kun én indlæsning eller filterberegning må bruge hukommelse til et billede i fuld størrelse ad gangen.
@@ -374,8 +374,8 @@ class App {
 	static void CheckSize(int width,int height){
 		if(width<=0 || height<=0)throw new FileFormatException();
 		if((long)width*height>64000000 || width>32767 || height>32767)
-			throw new InvalidDataException("Billedet er for stort ("+width+" × "+height+" px). "+
-				"Åbn en mindre kopi med højst 64 millioner pixels og højst 32.767 pixels på hver led.");
+			throw new InvalidDataException("The image is too large ("+width+" × "+height+" px). "+
+				"Open a smaller copy with at most 64 million pixels and no more than 32,767 pixels on either side.");
 	}
 	static BitmapSource Decode(Stream stream){
 		// Læs målene før afkodning. Selv en lille komprimeret fil kan fylde meget som rå pixels.
@@ -415,7 +415,7 @@ class App {
 		if(pending!=null)pending.Cancel();
 		save.IsEnabled=false;
 		loading=true;
-		status.Text="Åbner billede…";
+		status.Text="Opening image…";
 		try{
 			BitmapSource image;
 			await imageWork.WaitAsync();
@@ -434,7 +434,7 @@ class App {
 		}catch(Exception ex){
 			if(id==opening){
 				loading=false;
-				Error("Kunne ikke åbne billedet",ex);
+				Error("Could not open the image",ex);
 				Update();
 			}
 		}
@@ -445,20 +445,20 @@ class App {
 	}
 	static string Explain(Exception ex){
 		if(ex is OutOfMemoryException || ex is OverflowException)
-			return "Der er ikke nok hukommelse til billedet. Luk andre programmer, eller brug en mindre kopi.";
+			return "There is not enough memory to open this image. Close other apps or use a smaller copy.";
 		if(ex is InvalidDataException || ex is InvalidOperationException)return ex.Message;
 		if(ex is FileNotFoundException || ex is DirectoryNotFoundException)
-			return "Filen eller mappen findes ikke længere. Vælg en anden placering.";
-		if(ex is PathTooLongException)return "Stien er for lang. Vælg et kortere navn eller en anden mappe.";
+			return "The file or folder no longer exists. Choose another location.";
+		if(ex is PathTooLongException)return "The path is too long. Choose a shorter name or another folder.";
 		if(ex is UnauthorizedAccessException || ex is System.Security.SecurityException)
-			return "Adgang nægtet. Kontrollér filens rettigheder, eller vælg en anden mappe.";
+			return "Access denied. Check the file permissions or choose another folder.";
 		if(ex is FileFormatException || ex is NotSupportedException)
-			return "Filen er beskadiget, eller formatet understøttes ikke. Prøv en gyldig JPG-, PNG-, BMP- eller TIFF-fil.";
+			return "The file is damaged or its format is unsupported. Try a valid JPG, PNG, BMP, or TIFF file.";
 		int code=ex.HResult & 65535;
-		if(code==112 || code==39)return "Der er ikke plads på drevet. Frigør plads, eller vælg et andet drev.";
-		if(code==32 || code==33)return "Filen er i brug. Luk den i andre programmer, eller vælg et andet filnavn.";
-		if(ex is IOException)return "Kunne ikke læse eller skrive filen. Kontrollér drevet og filens placering.\n\n"+ex.Message;
-		return "Prøv igen. Hvis fejlen fortsætter, kan du genstarte Cutout.\n\n"+ex.Message;
+		if(code==112 || code==39)return "The drive is full. Free up space or choose another drive.";
+		if(code==32 || code==33)return "The file is in use. Close it in other apps or choose another file name.";
+		if(ex is IOException)return "Could not read or write the file. Check the drive and file location.\n\n"+ex.Message;
+		return "Try again. If the problem persists, restart Cutout.\n\n"+ex.Message;
 	}
 	void Error(string title,Exception ex){
 		status.Text=title;
@@ -584,7 +584,7 @@ class App {
 		var job=pending=new CancellationTokenSource();
 		var token=job.Token;
 		var src=original;
-		save.IsEnabled=false;status.Text="Beregner filter…";
+		save.IsEnabled=false;status.Text="Applying filter…";
 		try{
 			// Vent kort på flere bevægelser af skyderen. En ny ændring annullerer den ventende beregning.
 			await Task.Delay(130,token);
@@ -608,7 +608,7 @@ class App {
 				filtered=null;
 				SetColors(new List<int>());
 				Show();
-				Error("Filteret kunne ikke anvendes",ex);
+				Error("Could not apply the filter",ex);
 			}
 		}
 		finally{if(pending==job)pending=null;job.Dispose();}
@@ -635,16 +635,16 @@ class App {
 		}
 	}
 	void Save(){
-		var dialog=new SaveFileDialog{Filter="PNG-billede|*.png",FileName=Path.GetFileNameWithoutExtension(file)+"-cutout.png",DefaultExt=".png"};
+		var dialog=new SaveFileDialog{Title="Save as PNG",Filter="PNG image|*.png",FileName=Path.GetFileNameWithoutExtension(file)+"-cutout.png",DefaultExt=".png"};
 		if(dialog.ShowDialog(win)!=true)return;
 		try{
 			if(String.Equals(Path.GetFullPath(file),dialog.FileName,StringComparison.OrdinalIgnoreCase)
 				|| !String.Equals(Path.GetExtension(dialog.FileName),".png",StringComparison.OrdinalIgnoreCase)){
-				Error("Kunne ikke gemme billedet",new InvalidOperationException("Vælg et andet filnavn med endelsen .png for at bevare originalen."));return;
+				Error("Could not save the image",new InvalidOperationException("Choose a different file name ending in .png to keep the original image."));return;
 			}
 			WriteSafely(dialog.FileName,output=>Encode(ExportImage(),output));
-			status.Text="Gemt som "+dialog.FileName;
-		}catch(Exception ex){Error("Kunne ikke gemme billedet",ex);}
+			status.Text="Saved as "+dialog.FileName;
+		}catch(Exception ex){Error("Could not save the image",ex);}
 	}
 	// Bevar de faste talværdier, så scripts kan genkende resultatet af --test. Kode 1 er reserveret til uventede fejl.
 	enum TestExitCode {

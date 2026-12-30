@@ -23,44 +23,44 @@
 				<Path Fill="#FFAD77" Data="M0,0 L28,0 12,13 28,28 0,28Z" VerticalAlignment="Center"/>
 				<TextBlock Text="Cutout" FontWeight="Bold" FontSize="23" Margin="12,0" VerticalAlignment="Center"/>
 				<!-- I startdialogen bruger App.cs denne knap til at godkende filteret. I hovedvinduet gemmer den PNG-filen. -->
-				<Button Name="Save" DockPanel.Dock="Right" Content="Gem som PNG…" Background="#FFAD77" Foreground="#261D19" IsEnabled="False"/>
-				<Button Name="Cancel" DockPanel.Dock="Right" Content="Annuller" Visibility="Collapsed" Margin="0,0,12,0"/>
-				<Button Name="Open" Content="Åbn billede…" HorizontalAlignment="Right" Margin="0,0,12,0"/>
+				<Button Name="Save" DockPanel.Dock="Right" Content="Save as PNG…" Background="#FFAD77" Foreground="#261D19" IsEnabled="False"/>
+				<Button Name="Cancel" DockPanel.Dock="Right" Content="Cancel" Visibility="Collapsed" Margin="0,0,12,0"/>
+				<Button Name="Open" Content="Open image…" HorizontalAlignment="Right" Margin="0,0,12,0"/>
 			</DockPanel>
 		</Border>
 		<Border DockPanel.Dock="Right" Width="316" Background="#23262C" Padding="18,16,4,12">
 			<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
 				<StackPanel Margin="0,0,12,0">
-					<TextBlock Text="Filterindstillinger" FontWeight="SemiBold" FontSize="19" Margin="0,0,0,30"/>
-					<DockPanel><TextBlock Text="Antal niveauer"/><TextBlock Name="N" HorizontalAlignment="Right" Foreground="#FFAD77"/></DockPanel>
-					<Slider Name="Levels" Minimum="2" Maximum="20" Value="5" ToolTip="Antal farver i paletten"/>
-					<DockPanel><TextBlock Text="Kantforenkling"/><TextBlock Name="S" HorizontalAlignment="Right" Foreground="#FFAD77"/></DockPanel>
-					<Slider Name="Simple" IsSnapToTickEnabled="False" SmallChange="0.01" LargeChange="0.1" Minimum="0" Maximum="10" Value="5" ToolTip="Højere værdier giver større, enklere flader"/>
-					<DockPanel><TextBlock Text="Kantpræcision"/><TextBlock Name="F" HorizontalAlignment="Right" Foreground="#FFAD77"/></DockPanel>
-					<Slider Name="Detail" IsSnapToTickEnabled="False" SmallChange="0.01" LargeChange="0.1" Minimum="1" Maximum="3" Value="2" ToolTip="Højere værdier bevarer flere detaljer"/>
+					<TextBlock Text="Filter settings" FontWeight="SemiBold" FontSize="19" Margin="0,0,0,30"/>
+					<DockPanel><TextBlock Text="Number of levels"/><TextBlock Name="N" HorizontalAlignment="Right" Foreground="#FFAD77"/></DockPanel>
+					<Slider Name="Levels" Minimum="2" Maximum="20" Value="5" ToolTip="Number of colors in the palette"/>
+					<DockPanel><TextBlock Text="Edge simplicity"/><TextBlock Name="S" HorizontalAlignment="Right" Foreground="#FFAD77"/></DockPanel>
+					<Slider Name="Simple" IsSnapToTickEnabled="False" SmallChange="0.01" LargeChange="0.1" Minimum="0" Maximum="10" Value="5" ToolTip="Higher values create larger, simpler shapes"/>
+					<DockPanel><TextBlock Text="Edge fidelity"/><TextBlock Name="F" HorizontalAlignment="Right" Foreground="#FFAD77"/></DockPanel>
+					<Slider Name="Detail" IsSnapToTickEnabled="False" SmallChange="0.01" LargeChange="0.1" Minimum="1" Maximum="3" Value="2" ToolTip="Higher values preserve more detail"/>
 					<WrapPanel Margin="0,0,0,16">
-						<CheckBox Name="BW" Content="BW (gråtoner)" Foreground="White" Margin="0,0,10,0"
-							ToolTip="Vis paletten i gråtoner, og rediger hver tone med en skyder"/>
-						<CheckBox Name="Contour" Content="Kontur" Foreground="White"
-							ToolTip="Vis hvide konturer på sort baggrund"/>
+						<CheckBox Name="BW" Content="Grayscale" Foreground="White" Margin="0,0,10,0"
+							ToolTip="Show the palette in grayscale and adjust each shade with a slider"/>
+						<CheckBox Name="Contour" Content="Contour" Foreground="White"
+							ToolTip="Show white outlines on a black background"/>
 						<CheckBox Name="Numbers" Content="Numbers" Foreground="White" Margin="10,0,0,0"
-							ToolTip="Vis farvenumre i felterne og paletten, og medtag dem i PNG-filen"/>
+							ToolTip="Show matching numbers on the image and palette and include them in the PNG"/>
 					</WrapPanel>
-					<Button Name="Randomize" Content="Tilfældige farver" Margin="0,0,0,8" IsEnabled="False"
-						ToolTip="Giv paletten nye farver uden at ændre felternes form"/>
-					<Button Name="Reset" Content="Nulstil indstillinger"/>
+					<Button Name="Randomize" Content="Randomize colors" Margin="0,0,0,8" IsEnabled="False"
+						ToolTip="Randomize the palette while keeping the shapes intact"/>
+					<Button Name="Reset" Content="Reset settings"/>
 					<Border Height="1" Background="#3A4049" Margin="0,14"/>
-					<CheckBox Name="Compare" Foreground="White" Content="Vis original" IsEnabled="False"/>
-					<TextBlock Text="Hold mellemrum nede for at sammenligne." TextWrapping="Wrap" Foreground="#AAB1BB" Margin="0,10"/>
+					<CheckBox Name="Compare" Foreground="White" Content="Show original" IsEnabled="False"/>
+					<TextBlock Text="Hold the spacebar to compare." TextWrapping="Wrap" Foreground="#AAB1BB" Margin="0,10"/>
 					<StackPanel Name="PalettePanel" Visibility="Collapsed">
 						<Border Height="1" Background="#3A4049" Margin="0,4,0,10"/>
 						<Expander Name="PaletteExpander" IsExpanded="False" Foreground="#F6F5ED" HorizontalContentAlignment="Stretch">
 							<Expander.Header>
-								<TextBlock Text="Brugte farver" Foreground="#F6F5ED" FontSize="17" FontWeight="SemiBold" Cursor="Hand"/>
+								<TextBlock Text="Colors used" Foreground="#F6F5ED" FontSize="17" FontWeight="SemiBold" Cursor="Hand"/>
 							</Expander.Header>
 							<StackPanel>
 								<DockPanel Margin="0,2,0,6">
-									<TextBlock Text="≈ nærmeste CSS-navn" Foreground="#AAB1BB" FontSize="12"/>
+									<TextBlock Text="≈ closest CSS name" Foreground="#AAB1BB" FontSize="12"/>
 									<TextBlock Name="CopyStatus" HorizontalAlignment="Right" FontSize="12" Foreground="#FFAD77"/>
 								</DockPanel>
 								<!-- Hver række har to knapper. Farvefeltet åbner farvevælgeren, og hex-koden kopierer værdien. -->
@@ -69,11 +69,11 @@
 										<DataTemplate>
 											<DockPanel Margin="0,3" Height="26">
 												<Button Name="EditSwatch" Tag="Edit" Background="{Binding Sample}" Padding="0" Width="32" Margin="0,0,9,0"
-													ToolTip="Vælg en anden farve" AutomationProperties.Name="Skift farve"
+													ToolTip="Choose a different color" AutomationProperties.Name="Change color"
 													IsEnabled="{Binding IsEnabled, ElementName=Save}">
 													<Border BorderBrush="#80FFFFFF" BorderThickness="1" CornerRadius="7" Width="32" Height="26"/>
 												</Button>
-												<Button DockPanel.Dock="Right" Padding="6,3" ToolTip="Kopiér farvekoden" AutomationProperties.Name="{Binding Hex, StringFormat='Kopiér {0}'}">
+												<Button DockPanel.Dock="Right" Padding="6,3" ToolTip="Copy hex code" AutomationProperties.Name="{Binding Hex, StringFormat='Copy {0}'}">
 													<StackPanel Orientation="Horizontal">
 														<TextBlock Text="{Binding Hex}" FontFamily="Consolas" FontSize="13" VerticalAlignment="Center"/>
 														<Path Margin="6,0,0,0" Stroke="#FFAD77" StrokeThickness="1.3" Data="M4,4 H12 V14 H4 Z M1,10 V1 H9" VerticalAlignment="Center"/>
@@ -90,7 +90,7 @@
 										</DataTemplate>
 									</ItemsControl.ItemTemplate>
 								</ItemsControl>
-								<Button Name="ExportColors" Content="Eksportér farver som JSON…" Margin="0,10,0,4"
+								<Button Name="ExportColors" Content="Export colors as JSON…" Margin="0,10,0,4"
 									IsEnabled="{Binding IsEnabled, ElementName=Save}"/>
 							</StackPanel>
 						</Expander>
@@ -98,7 +98,7 @@
 				</StackPanel>
 			</ScrollViewer>
 		</Border>
-		<TextBlock Name="Status" DockPanel.Dock="Bottom" Margin="24,0,24,16" Foreground="#C3C7CF" TextTrimming="CharacterEllipsis" Text="Åbn et billede med Ctrl+O"/>
+		<TextBlock Name="Status" DockPanel.Dock="Bottom" Margin="24,0,24,16" Foreground="#C3C7CF" TextTrimming="CharacterEllipsis" Text="Press Ctrl+O to open an image"/>
 		<Grid Margin="24">
 			<Image Name="Preview" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
 			<!-- Vis kun illustrationen og filvælgeren, indtil et billede er indlæst. -->
@@ -109,9 +109,9 @@
 					<Path Fill="#386461" Data="M0,83 L73,112 150,72 210,54 210,144 0,144Z"/>
 					<Path Fill="#192F36" Data="M0,125 L98,96 210,132 210,144 0,144Z"/>
 				</Canvas>
-				<TextBlock Text="Træk et billede hertil" HorizontalAlignment="Center" FontSize="22" FontWeight="SemiBold" Margin="0,22,0,6"/>
-				<TextBlock Text="JPG, PNG, BMP eller TIFF" HorizontalAlignment="Center" Foreground="#ADB4BE"/>
-				<Button Name="Choose" Content="Vælg billede…" Margin="0,22" HorizontalAlignment="Center" Background="#FFAD77" Foreground="#261D19"/>
+				<TextBlock Text="Drop an image here" HorizontalAlignment="Center" FontSize="22" FontWeight="SemiBold" Margin="0,22,0,6"/>
+				<TextBlock Text="JPG, PNG, BMP, or TIFF" HorizontalAlignment="Center" Foreground="#ADB4BE"/>
+				<Button Name="Choose" Content="Choose image…" Margin="0,22" HorizontalAlignment="Center" Background="#FFAD77" Foreground="#261D19"/>
 			</StackPanel>
 		</Grid>
 	</DockPanel>

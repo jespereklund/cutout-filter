@@ -1,52 +1,52 @@
-# Cutout
+﻿# Cutout
 
-Cutout er en Windows-app, der forenkler billeder til ensfarvede flader med skarpe kanter. Effekten minder om udklip i farvet papir. Filteret er inspireret af Cutout i Adobe Photoshop og bruger sin egen algoritme, så resultatet kan afvige fra Photoshops.
+Cutout is a Windows app that turns images into solid shapes with sharp edges, like pieces of colored paper. Adobe Photoshop’s Cutout filter inspired the effect. Cutout uses its own algorithm, so the results may differ from Photoshop’s.
 
-Appen er lavet med **vibe coding med ChatGPT**. Funktionerne er udviklet og justeret gennem en dialog om, hvordan filteret skal se ud, og hvordan appen skal fungere.
+The app was built through **vibe coding with ChatGPT**. A conversation about how the filter should look and how the app should work shaped its features.
 
-## Sådan bruger du appen
+## Getting started
 
-1. Start `Cutout.exe`. Hvis du har hentet kildekoden, skal du først [kompilere appen](#kompilering).
-2. Vælg et billede i startdialogen, eller træk en JPG-, PNG-, BMP- eller TIFF-fil ind i vinduet.
-3. Juster skyderne, og følg ændringerne i forhåndsvisningen. Hold mellemrum nede for at se originalen.
-4. Klik på **OK – Anvend filter**. Du kan fortsat justere indstillingerne i hovedvinduet.
-5. Vælg **Gem som PNG** (`Ctrl+S`) for at gemme resultatet i originalens opløsning med bevaret gennemsigtighed.
+1. Run `Cutout.exe`. If you downloaded the source code, [build the app](#building-the-app) first.
+2. Choose an image in the opening dialog or drop a JPG, PNG, BMP, or TIFF file into the window.
+3. Adjust the sliders and watch the preview. Hold the spacebar to see the original.
+4. Click **Apply filter**. You can keep adjusting the settings in the main window.
+5. Click **Save as PNG** (`Ctrl+S`) to save the result at the original resolution. The color view preserves transparency.
 
-| Indstilling | Interval | Virkning |
+| Setting | Range | Effect |
 | --- | --- | --- |
-| Antal niveauer | 2–20 | Bestemmer det maksimale antal farver i resultatet. |
-| Kantforenkling | 0–10 | Højere værdier samler små detaljer i større flader. |
-| Kantpræcision | 1–3 | Højere værdier bevarer flere detaljer langs kanterne. |
+| Number of levels | 2–20 | Sets the maximum number of colors in the filtered image. |
+| Edge simplicity | 0–10 | Higher values merge small details into larger shapes. |
+| Edge fidelity | 1–3 | Higher values preserve more detail along edges. |
 
-**Kantforenkling** og **Kantpræcision** kan justeres trinløst. Brug piletasterne til at ændre værdien med 0,01 ad gangen.
+Both **Edge simplicity** and **Edge fidelity** support continuous adjustment. Use the arrow keys to change either value in steps of 0.01.
 
-Paletten er som standard foldet sammen. Klik på **Brugte farver** for at folde den ud eller sammen. For hver farve kan du se en farveprøve, en præcis hex-kode og et CSS-farvenavn for hver farve i resultatet. Tegnet ≈ betyder, at navnet er det nærmeste match. Klik på en farvekode for at kopiere den til udklipsholderen med `#` foran, fx `#FF0000`.
+The palette starts collapsed. Click **Colors used** to expand or collapse it. Each entry shows a swatch, the exact hex code, and a CSS color name. The ≈ symbol marks the closest available name. Click a hex code to copy it to the clipboard, including the leading `#`, for example `#FF0000`.
 
-## Kontur
+## Contour
 
-Sæt flueben i **Kontur** ved siden af **BW** for at tegne en tre pixels bred, helt hvid streg (#FFFFFF) mellem felterne på sort baggrund. Gennemsigtige områder får også sort baggrund. Stregbredden gælder i billedets originale opløsning.
+Select **Contour** to draw white lines (`#FFFFFF`) between regions on a black background. Transparent areas also appear black. Lines are three pixels wide at the original image resolution.
 
-Fjern fluebenet i **Kontur** for at redigere dine farver. Skiftet bevarer paletten og BW-indstillingen.
+Clear **Contour** to edit colors. Switching views preserves the palette and the **Grayscale** setting.
 
 ## Numbers
 
-Slå **Numbers** til for at sætte et lille tal på hvert sammenhængende farvefelt. Åbn **Brugte farver** for at se de tilsvarende numre. I **Kontur** viser paletten nu farverne bag konturerne. Tallene kommer også med i den gemte PNG. På meget små felter kan tallene overlappe.
+Select **Numbers** to add a small number to each connected region. Open **Colors used** to find the matching numbers. In **Contour** mode, the palette shows the colors behind the outlines. The saved PNG includes the numbers. Numbers may overlap in very small regions.
 
-## Skift en farve
+## Changing colors
 
-Klik på **Tilfældige farver** for at give hele paletten nye farver. Felternes form bevares, og felter med samme farve får samme nye farve. Klik igen for at prøve en ny palet. I BW hedder knappen **Tilfældige gråtoner**. Slå **Kontur** fra for at bruge knappen.
+Click **Randomize colors** to try a new palette. The shapes stay the same, and regions that share a color receive the same new color. Click again to try another palette. In grayscale mode, the button reads **Randomize shades of gray**. Clear **Contour** to use this button.
 
-Slå **BW (gråtoner)** til for at vise både automatiske og manuelt valgte farver i gråtoner. Klik på et farvefelt for at justere gråtonen fra sort (0) til hvid (255), og tryk **OK**. PNG og JSON bruger den viste palet.
+Select **Grayscale** to display both automatic and custom colors in shades of gray. Click a swatch to adjust its shade from black (0) to white (255), then click **OK**. PNG and JSON exports use the displayed palette.
 
-Slå BW fra for at vende tilbage til farverne. Dine gråtonevalg huskes for den aktuelle palet. Ændrer du en farve i farvetilstand, får det pågældende område en ny gråtone beregnet ud fra farven.
+Clear **Grayscale** to return to color. Cutout remembers your gray levels for the current palette. If you change a color in color mode, Cutout recalculates the corresponding shade of gray.
 
-Klik på selve farvefeltet under **Brugte farver**, vælg en ny farve i Windows’ farvevælger, og tryk **OK**. Alle områder med den valgte farve skifter sammen. Ændringen gælder både forhåndsvisning, PNG og JSON. Hvis to farver bliver ens, vises de som én farve i listen.
+To change a color, click a swatch under **Colors used**, choose a new color in the Windows color picker, and click **OK**. All regions with that color change together in the preview and in PNG and JSON exports. Identical colors appear as a single entry.
 
-Du kan stadig justere **Kantforenkling** og **Kantpræcision** med dine egne farver. Appen vælger automatisk en ny palet, når du ændrer **Antal niveauer**, klikker på **Nulstil indstillinger** eller åbner et nyt billede.
+You can adjust **Edge simplicity** and **Edge fidelity** while keeping your custom colors. Cutout generates a new palette when you change **Number of levels**, click **Reset settings**, or open another image.
 
-## Eksportér farver som JSON
+## Exporting colors as JSON
 
-Klik på **Eksportér farver som JSON…** under farvelisten, og vælg, hvor filen skal gemmes. Appen foreslår billedets navn med `-farver.json` tilføjet. Filen indeholder alle farver i samme rækkefølge som i listen. Feltet `exactMatch` angiver, om CSS-navnet svarer præcist til farven.
+Click **Export colors as JSON…** below the palette and choose where to save the file. The suggested file name uses the image name followed by `-colors.json`. The file lists colors in palette order. The `exactMatch` field indicates whether the CSS name matches the color exactly.
 
 ```json
 [
@@ -55,46 +55,46 @@ Klik på **Eksportér farver som JSON…** under farvelisten, og vælg, hvor fil
 ]
 ```
 
-## Store billeder og fejl
+## Large images and errors
 
-Cutout kontrollerer billedets mål, før det indlæses i fuld opløsning. Grænsen er 64 millioner pixels i alt og 32.767 pixels på hver led. Et billede på 8.000 × 8.000 pixels ligger lige på grænsen. Selv en lille JPEG-fil kan kræve meget hukommelse, når den åbnes.
+Cutout checks image dimensions before loading the full image. The limits are 64 million pixels in total and 32,767 pixels on either side. An 8,000 × 8,000 image is exactly at the total pixel limit. Even a small JPEG file can require a lot of memory when opened.
 
-Hvis billedet er for stort, eller der mangler hukommelse, kan du åbne en kopi med lavere opløsning. Cutout formindsker ikke originalen automatisk.
+If the image is too large or memory runs low, open a lower-resolution copy. Cutout leaves the original at its full size.
 
-Ved eksport af PNG og JSON skriver appen først til en midlertidig fil i den valgte mappe. Den erstatter først en eksisterende fil, når skrivningen er gennemført.
+For PNG and JSON exports, Cutout first writes a temporary file in the selected folder. It replaces an existing file only after the write succeeds.
 
-## Kompilering
+## Building the app
 
-Du skal bruge 64-bit Windows, Windows PowerShell og .NET Framework 4.x med WPF og C#-compileren `csc.exe`. Byggescriptet bruger compileren i `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319`. Der er ingen eksterne pakker at hente.
+You need 64-bit Windows, Windows PowerShell, and .NET Framework 4.x with WPF and the C# compiler `csc.exe`. The build script uses the compiler in `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319`. No external packages are required.
 
-Luk en eventuel kørende kopi af Cutout, så Windows kan overskrive programfilen. Åbn PowerShell i projektmappen, hvor `build.ps1` ligger, og kør følgende kommando.
+Close any running copy of Cutout so Windows can overwrite the executable. Open PowerShell in the project folder containing `build.ps1` and run the following command.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-`Bypass` gælder kun for den PowerShell-proces, der kører byggescriptet. Scriptet kompilerer C#-filerne og indlejrer brugerfladen fra `Main.xaml` i `Cutout.exe`. Programfilen ligger i projektmappen og er udeladt fra Git via `.gitignore`.
+`Bypass` applies only to the PowerShell process running the build script. The script compiles the C# files and embeds the interface from `Main.xaml` in `Cutout.exe`. The executable appears in the project folder. Git ignores it through `.gitignore`.
 
-Start appen fra samme mappe.
+Run the app from the same folder.
 
 ```powershell
 .\Cutout.exe
 ```
 
-## Automatiske tests
+## Automated tests
 
-Kør de indbyggede tests fra PowerShell. En afslutningskode på `0` betyder, at alle tests bestod.
+Run the built-in tests from PowerShell. An exit code of `0` means all tests passed.
 
 ```powershell
 .\Cutout.exe --test | Out-Null
 $LASTEXITCODE
 ```
 
-## Kildekode
+## Source code
 
-| Fil | Indhold |
+| File | Contents |
 | --- | --- |
-| `App.cs` | Vinduer, brugerhandlinger, billedfiler, farveliste og tests |
-| `Filter.cs` | Farvevalg, forenkling af flader og behandling af kanter |
-| `Main.xaml` | WPF-brugerfladens layout og udseende |
-| `build.ps1` | PowerShell-script til kompilering |
+| `App.cs` | Windows, user interactions, image files, palette, and tests |
+| `Filter.cs` | Color selection, shape simplification, and edge processing |
+| `Main.xaml` | WPF interface layout and styling |
+| `build.ps1` | PowerShell build script |
