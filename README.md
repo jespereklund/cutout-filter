@@ -46,12 +46,12 @@ You can adjust **Edge simplicity** and **Edge fidelity** while keeping your cust
 
 ## Exporting colors as JSON
 
-Click **Export colors as JSON…** below the palette and choose where to save the file. The suggested file name uses the image name followed by `-colors.json`. The file lists colors in palette order. The `exactMatch` field indicates whether the CSS name matches the color exactly.
+Click **Export colors as JSON…** below the palette and choose where to save the file. The suggested file name uses the image name followed by `-colors.json`. The `number` field gives each color’s position in the displayed palette, starting at 1. It matches the labels shown when **Numbers** is on and is included even when labels are hidden. The `exactMatch` field indicates whether the CSS name matches the color exactly.
 
 ```json
 [
-  {"hex":"#FF0000","rgb":{"r":255,"g":0,"b":0},"cssName":"Red","exactMatch":true},
-  {"hex":"#0000FE","rgb":{"r":0,"g":0,"b":254},"cssName":"Blue","exactMatch":false}
+  {"number":1,"hex":"#FF0000","rgb":{"r":255,"g":0,"b":0},"cssName":"Red","exactMatch":true},
+  {"number":2,"hex":"#0000FE","rgb":{"r":0,"g":0,"b":254},"cssName":"Blue","exactMatch":false}
 ]
 ```
 

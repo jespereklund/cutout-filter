@@ -150,11 +150,12 @@ class App {
 	// Gem CSS-navnet uden ≈, så andre programmer kan læse det direkte. Feltet exactMatch angiver præcisionen.
 	static string PaletteJson(List<int> colors){
 		var serializer=new JavaScriptSerializer();
+		int number=0;
 		var rows=colors.ConvertAll(value=>{
 			var swatch=new Swatch(value);
 			var c=swatch.Sample.Color;
 			return serializer.Serialize(new {
-				hex=swatch.Hex, rgb=new {r=c.R,g=c.G,b=c.B},
+				number=++number, hex=swatch.Hex, rgb=new {r=c.R,g=c.G,b=c.B},
 				cssName=swatch.CssName, exactMatch=swatch.ExactMatch
 			});
 		});
@@ -701,7 +702,8 @@ class App {
 		}finally{File.Delete(target);}
 		var json=PaletteJson(new List<int>{0xff0000,0x0000fe});
 		var rows=new JavaScriptSerializer().Deserialize<Dictionary<string,object>[]>(json);
-		if(rows.Length!=2 || (string)rows[0]["hex"]!="#FF0000" || !(bool)rows[0]["exactMatch"]
+		if(rows.Length!=2 || (int)rows[0]["number"]!=1 || (int)rows[1]["number"]!=2
+			|| (string)rows[0]["hex"]!="#FF0000" || !(bool)rows[0]["exactMatch"]
 			|| (string)rows[1]["cssName"]!="Blue" || (bool)rows[1]["exactMatch"]
 			|| (int)((Dictionary<string,object>)rows[1]["rgb"])["b"]!=254)return TestExitCode.InvalidPaletteJson;
 		if(new Swatch(0xff0000).Label!="Red" || new Swatch(0xfe0000).Label!="≈ Red" ||
