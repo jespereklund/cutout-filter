@@ -189,8 +189,59 @@ static class Filter {
 		}
 		return white;
 	}
+	public struct NumberMark {
+		public int X,Y,Number;
+	}
+	// Afstand til nærmeste kant i feltet. Den høje bit markerer besøgte pixels.
+	internal static void FindNumbers(int[] pixels,int w,List<int> colors,List<NumberMark> marks,CancellationToken token){
+		int length=pixels.Length;
+		var depth=new ushort[length];
+		for(int i=0;i<length;i++){
+			if(i%w==0)token.ThrowIfCancellationRequested();
+			int c=Field(pixels[i]);
+			if(c<0)continue;
+			int left=i%w==0 || Field(pixels[i-1])!=c?0:depth[i-1];
+			int up=i<w || Field(pixels[i-w])!=c?0:depth[i-w];
+			depth[i]=(ushort)(1+Math.Min(left,up));
+		}
+		for(int i=length-1;i>=0;i--){
+			if(i%w==0)token.ThrowIfCancellationRequested();
+			int c=Field(pixels[i]);
+			if(c<0)continue;
+			int right=i%w==w-1 || Field(pixels[i+1])!=c?0:depth[i+1];
+			int down=i+w>=length || Field(pixels[i+w])!=c?0:depth[i+w];
+			depth[i]=(ushort)Math.Min(depth[i],1+Math.Min(right,down));
+		}
+		var queue=new Queue<int>();
+		var centers=new List<int>();
+		for(int start=0;start<length;start++){
+			if((start&65535)==0)token.ThrowIfCancellationRequested();
+			if(depth[start]==0 || depth[start]>=32768)continue;
+			int color=Field(pixels[start]),best=0,count=0;
+			queue.Enqueue(start);
+			depth[start]|=32768;
+			centers.Clear();
+			while(queue.Count>0){
+				if((++count&65535)==0)token.ThrowIfCancellationRequested();
+				int i=queue.Dequeue(),d=depth[i]&32767;
+				if(d>best){best=d;centers.Clear();}
+				if(d==best)centers.Add(i);
+				if(i%w>0)Visit(i-1,color,pixels,depth,queue);
+				if(i%w<w-1)Visit(i+1,color,pixels,depth,queue);
+				if(i>=w)Visit(i-w,color,pixels,depth,queue);
+				if(i+w<length)Visit(i+w,color,pixels,depth,queue);
+			}
+			int center=centers[centers.Count/2];
+			marks.Add(new NumberMark{X=center%w,Y=center/w,Number=colors.IndexOf(color)+1});
+		}
+	}
+	static void Visit(int i,int color,int[] pixels,ushort[] depth,Queue<int> queue){
+		if(depth[i]>=32768 || Field(pixels[i])!=color)return;
+		depth[i]|=32768;
+		queue.Enqueue(i);
+	}
 	public static BitmapSource Apply(BitmapSource source,int levels,double simplicity,double fidelity,CancellationToken token,
-		System.Collections.Generic.List<int> used=null,PaletteState state=null,bool bw=false,bool contour=false){
+		System.Collections.Generic.List<int> used=null,PaletteState state=null,bool bw=false,bool contour=false,List<NumberMark> marks=null){
 		int width=source.PixelWidth,height=source.PixelHeight;
 		double longest=Math.Max(width,height);
 		// Større kantforenkling reducerer arbejdsbilledets opløsning. Resultatet tegnes stadig i originalens størrelse.
@@ -252,18 +303,23 @@ static class Filter {
 				result[i]=alpha|palette[best];
 			}
 		}
-		if(contour){
+		if(contour && marks==null){
 			int white=DrawContours(result,width,token);
 			if(used!=null){
 				if(white<result.Length)used.Add(0);
 				if(white>0)used.Insert(white>result.Length-white?0:1,0xffffff);
 			}
-		}else if(used!=null){
+		}else if(used!=null || marks!=null){
+			if(used==null)used=new List<int>();
 			// Sortér en kopi efter antal pixels. Den oprindelige rækkefølge skal fortsat passe til Map.
 			palette=(int[])palette.Clone();
 			Array.Sort(counts,palette);
 			for(int i=levels-1;i>=0 && counts[i]>0;i--)
 				if(!used.Contains(palette[i]))used.Add(palette[i]);
+			if(marks!=null){
+				FindNumbers(result,width,used,marks,token);
+				if(contour)DrawContours(result,width,token);
+			}
 		}
 		var output=BitmapSource.Create(width,height,source.DpiX,source.DpiY,PixelFormats.Bgra32,null,result,width*4);
 		output.Freeze();

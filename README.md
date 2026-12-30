@@ -26,7 +26,11 @@ Paletten er som standard foldet sammen. Klik på **Brugte farver** for at folde 
 
 Sæt flueben i **Kontur** ved siden af **BW** for at tegne en tre pixels bred, helt hvid streg (#FFFFFF) mellem felterne på sort baggrund. Gennemsigtige områder får også sort baggrund. Stregbredden gælder i billedets originale opløsning.
 
-Fjern fluebenet i **Kontur** for at se eller redigere dine farver. Skiftet bevarer paletten og BW-indstillingen.
+Fjern fluebenet i **Kontur** for at redigere dine farver. Skiftet bevarer paletten og BW-indstillingen.
+
+## Numbers
+
+Slå **Numbers** til for at sætte et lille tal på hvert sammenhængende farvefelt. Åbn **Brugte farver** for at se de tilsvarende numre. I **Kontur** viser paletten nu farverne bag konturerne. Tallene kommer også med i den gemte PNG. På meget små felter kan tallene overlappe.
 
 ## Skift en farve
 

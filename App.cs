@@ -22,7 +22,8 @@ class App {
 		public string Hex {get;private set;}
 		public string CssName {get;private set;}
 		public bool ExactMatch {get;private set;}
-		public string Label {get{return (ExactMatch?"":"≈ ")+CssName;}}
+		public int Number {get;set;}
+		public string Label {get{return (Number>0?Number+"  ":"")+(ExactMatch?"":"≈ ")+CssName;}}
 		static readonly SortedDictionary<string,Color> names=new SortedDictionary<string,Color>(StringComparer.Ordinal);
 		static Swatch(){
 			foreach(var prop in typeof(Colors).GetProperties(BindingFlags.Public|BindingFlags.Static)){
@@ -142,7 +143,8 @@ class App {
 		Find<TextBlock>("CopyStatus").Text="";
 		usedColors=colors;
 		UpdateRandomButton();
-		Find<ItemsControl>("Palette").ItemsSource=colors.ConvertAll(rgb=>new Swatch(rgb));
+		int number=0;
+		Find<ItemsControl>("Palette").ItemsSource=colors.ConvertAll(rgb=>new Swatch(rgb){Number=marks==null?0:++number});
 		Find<StackPanel>("PalettePanel").Visibility=colors.Count==0?Visibility.Collapsed:Visibility.Visible;
 	}
 	// Gem CSS-navnet uden ≈, så andre programmer kan læse det direkte. Feltet exactMatch angiver præcisionen.
@@ -182,7 +184,9 @@ class App {
 	Image preview;
 	Slider levels,simple,detail;
 	CheckBox compare,bw;
-	CheckBox contourBox;
+	CheckBox contourBox,numbers;
+	List<Filter.NumberMark> marks;
+	NumberLayer numberLayer;
 	Button save;
 	TextBlock status;
 	BitmapSource original,filtered;
@@ -230,6 +234,7 @@ class App {
 		CopySettings(dialog);
 		original=dialog.original;filtered=dialog.filtered;file=dialog.file;
 		filteredIsContour=dialog.filteredIsContour;
+		marks=dialog.marks;
 		paletteState=dialog.paletteState;
 		customColors=dialog.customColors;
 		SetColors(dialog.usedColors);
@@ -245,6 +250,7 @@ class App {
 		Find<Expander>("PaletteExpander").IsExpanded=other.Find<Expander>("PaletteExpander").IsExpanded;
 		bw.IsChecked=other.bw.IsChecked;
 		contourBox.IsChecked=other.contourBox.IsChecked;
+		numbers.IsChecked=other.numbers.IsChecked;
 		levels.Value=Step(other.levels);simple.Value=other.simple.Value;detail.Value=other.detail.Value;
 		importing=false;
 	}
@@ -253,11 +259,16 @@ class App {
 		using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Main.xaml"))
 			win=(Window)XamlReader.Load(stream);
 		preview=Find<Image>("Preview");status=Find<TextBlock>("Status");
+		numberLayer=new NumberLayer(this);
+		((Grid)preview.Parent).Children.Add(numberLayer);
 		((Grid)preview.Parent).SizeChanged+=delegate{if(filteredIsContour)Show();};
 		levels=Find<Slider>("Levels"); simple=Find<Slider>("Simple"); detail=Find<Slider>("Detail");
 		save=Find<Button>("Save"); compare=Find<CheckBox>("Compare");
 		bw=Find<CheckBox>("BW");
 		contourBox=Find<CheckBox>("Contour");
+		numbers=Find<CheckBox>("Numbers");
+		numbers.Checked+=ChangeMode;
+		numbers.Unchecked+=ChangeMode;
 		contourBox.Checked+=ChangeMode;
 		contourBox.Unchecked+=ChangeMode;
 		bw.Checked+=ChangeMode;
@@ -285,6 +296,7 @@ class App {
 			importing=true;
 			levels.Value=5;simple.Value=5;detail.Value=2;bw.IsChecked=false;
 			contourBox.IsChecked=false;
+			numbers.IsChecked=false;
 			importing=false;
 			Update();
 		};
@@ -301,7 +313,7 @@ class App {
 		compare.Checked+=delegate{Show();};compare.Unchecked+=delegate{Show();};
 		win.Drop+=(s,e)=>{var files=e.Data.GetData(DataFormats.FileDrop) as string[];if(files!=null && files.Length>0)Load(files[0]);};
 		win.PreviewKeyDown+=(s,e)=>{
-			if(e.Key==Key.Space && original!=null && e.OriginalSource!=contourBox && e.OriginalSource!=bw && !(e.OriginalSource is ToggleButton && ((ToggleButton)e.OriginalSource).TemplatedParent is Expander)){held=true;Show();e.Handled=true;}
+			if(e.Key==Key.Space && original!=null && e.OriginalSource!=numbers && e.OriginalSource!=contourBox && e.OriginalSource!=bw && !(e.OriginalSource is ToggleButton && ((ToggleButton)e.OriginalSource).TemplatedParent is Expander)){held=true;Show();e.Handled=true;}
 			if(Keyboard.Modifiers!=ModifierKeys.Control || e.IsRepeat)return;
 			if(e.Key==Key.O)Attempt("Kunne ikke vælge billede",Choose);
 			if(e.Key==Key.S && !configuring && save.IsEnabled)Attempt("Kunne ikke gemme billedet",Save);
@@ -473,7 +485,62 @@ class App {
 		result.Freeze();
 		return result;
 	}
+	// Tegn i skærmens koordinater, så små cifre ikke forsvinder ved nedskalering.
+	class NumberLayer : FrameworkElement {
+		readonly App app;
+		public NumberLayer(App owner){app=owner;IsHitTestVisible=false;}
+		protected override void OnRender(DrawingContext dc){
+			var source=app.filtered;
+			if(source==null || app.marks==null || app.held || app.compare.IsChecked==true)return;
+			double scale=Math.Min(ActualWidth/source.Width,ActualHeight/source.Height);
+			double w=source.Width*scale,h=source.Height*scale;
+			dc.PushTransform(new TranslateTransform((ActualWidth-w)/2,(ActualHeight-h)/2));
+			app.DrawNumbers(dc,w,h);
+			dc.Pop();
+		}
+	}
+	void DrawNumbers(DrawingContext dc,double w,double h){
+		if(w<=0 || h<=0)return;
+		var digits=new Geometry[usedColors.Count];
+		var face=new Typeface(new FontFamily("Segoe UI"),FontStyles.Normal,FontWeights.SemiBold,FontStretches.Normal);
+		var outline=new Pen(Brushes.Black,1.6){LineJoin=PenLineJoin.Round};
+		outline.Freeze();
+		dc.PushClip(new RectangleGeometry(new Rect(0,0,w,h)));
+		foreach(var mark in marks){
+			int index=mark.Number-1;
+			if(digits[index]==null){
+				var text=new FormattedText(mark.Number.ToString(),System.Globalization.CultureInfo.InvariantCulture,
+					FlowDirection.LeftToRight,face,10,Brushes.White,1.0);
+				digits[index]=text.BuildGeometry(new Point());
+				digits[index].Freeze();
+			}
+			var glyph=digits[index];
+			var bounds=glyph.Bounds;
+			double x=(mark.X+.5)*w/filtered.PixelWidth-bounds.Width/2;
+			double y=(mark.Y+.5)*h/filtered.PixelHeight-bounds.Height/2;
+			x=Math.Max(1,Math.Min(w-bounds.Width-1,x));
+			y=Math.Max(1,Math.Min(h-bounds.Height-1,y));
+			dc.PushTransform(new TranslateTransform(Math.Round(x)-bounds.X,Math.Round(y)-bounds.Y));
+			dc.DrawGeometry(null,outline,glyph);
+			dc.DrawGeometry(Brushes.White,null,glyph);
+			dc.Pop();
+		}
+		dc.Pop();
+	}
+	BitmapSource ExportImage(){
+		if(marks==null || marks.Count==0)return filtered;
+		int w=filtered.PixelWidth,h=filtered.PixelHeight;
+		var visual=new DrawingVisual();
+		using(var dc=visual.RenderOpen()){
+			dc.DrawImage(filtered,new Rect(0,0,w,h));
+			DrawNumbers(dc,w,h);
+		}
+		var output=new RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);
+		output.Render(visual);
+		return output;
+	}
 	async void Show(){
+		numberLayer.InvalidateVisual();
 		if(resizing!=null)resizing.Cancel();
 		if(contourSource!=filtered){contourSource=null;contourPreview=null;}
 		bool showFilter=!held && compare.IsChecked!=true && filtered!=null;
@@ -509,6 +576,7 @@ class App {
 		int n=Step(levels);
 		bool gray=bw.IsChecked==true;
 		bool contour=contourBox.IsChecked==true;
+		var newMarks=numbers.IsChecked==true?new List<Filter.NumberMark>():null;
 		double s=simple.Value,f=detail.Value;
 		Find<TextBlock>("N").Text=n.ToString();Find<TextBlock>("S").Text=s.ToString("0.##");Find<TextBlock>("F").Text=f.ToString("0.##");
 		if(original==null || importing || loading)return;
@@ -526,10 +594,11 @@ class App {
 			BitmapSource result;
 			await imageWork.WaitAsync(token);
 			try{
-				result=await Task.Run(()=>Filter.Apply(src,n,s,f,token,colors,state,gray,contour),token);
+				result=await Task.Run(()=>Filter.Apply(src,n,s,f,token,colors,state,gray,contour,newMarks),token);
 			}finally{imageWork.Release();}
 			if(token.IsCancellationRequested)return;
 			paletteState=state;
+			marks=newMarks;
 			SetColors(colors);
 			filteredIsContour=contour;
 			filtered=result;Show();save.IsEnabled=true;
@@ -573,7 +642,7 @@ class App {
 				|| !String.Equals(Path.GetExtension(dialog.FileName),".png",StringComparison.OrdinalIgnoreCase)){
 				Error("Kunne ikke gemme billedet",new InvalidOperationException("Vælg et andet filnavn med endelsen .png for at bevare originalen."));return;
 			}
-			WriteSafely(dialog.FileName,output=>Encode(filtered,output));
+			WriteSafely(dialog.FileName,output=>Encode(ExportImage(),output));
 			status.Text="Gemt som "+dialog.FileName;
 		}catch(Exception ex){Error("Kunne ikke gemme billedet",ex);}
 	}
@@ -610,6 +679,7 @@ class App {
 		ContourMismatch = 29,
 		BrokenContourPreview = 30,
 		RandomPaletteMismatch = 31,
+		NumberMismatch = 32,
 	}
 
 	TestExitCode Test(){
@@ -642,10 +712,13 @@ class App {
 		var setup=new App(true);
 		setup.bw.IsChecked=true;
 		setup.contourBox.IsChecked=true;
+		setup.numbers.IsChecked=true;
 		setup.Find<Expander>("PaletteExpander").IsExpanded=true;
 		setup.levels.Value=20;setup.simple.Value=2.35;setup.detail.Value=2.75;
 		CopySettings(setup);
 		if(contourBox.IsChecked!=true)return TestExitCode.ContourMismatch;
+		if(numbers.IsChecked!=true)return TestExitCode.NumberMismatch;
+		numbers.IsChecked=false;
 		contourBox.IsChecked=false;
 		Slider tone;
 		var grayDialog=GrayDialog(128,out tone);
@@ -718,6 +791,25 @@ class App {
 		if(ink.Count!=2 || ink[0]!=0 || ink[1]!=0xffffff)return TestExitCode.ContourMismatch;
 		for(int i=0;i<twoTone.Length;i++)
 			if(twoTone[i]!=(Math.Abs(i%400-199)<=1?-1:unchecked((int)0xff000000)))return TestExitCode.ContourMismatch;
+		marks=new List<Filter.NumberMark>();
+		Filter.FindNumbers(new[]{-1,0,-1},3,new List<int>{0xffffff},marks,CancellationToken.None);
+		if(marks.Count!=2 || marks[0].Number!=1 || marks[1].Number!=1 || marks[1].X!=2)return TestExitCode.NumberMismatch;
+		foreach(bool contour in new[]{false,true}){
+			marks.Clear();
+			var colors=new List<int>();
+			filtered=Filter.Apply(testImage,2,0,3,CancellationToken.None,colors,state,false,contour,marks);
+			SetColors(colors);
+			if(marks.Count!=2 || colors[marks[0].Number-1]!=0x123456 || colors[marks[1].Number-1]!=0xff
+				|| !((Swatch)palette.Items[0]).Label.StartsWith("1  "))return TestExitCode.NumberMismatch;
+			if(contour){
+				var numbered=new int[twoTone.Length];
+				ExportImage().CopyPixels(numbered,1600,0);
+				if(numbered[0]!=twoTone[0] || Array.TrueForAll(numbered,p=>p==unchecked((int)0xff000000) || p==-1))
+					return TestExitCode.NumberMismatch;
+			}
+		}
+		filtered=null;
+		marks=null;
 		int[] bands={0,0x123456,-1,-1,-1,-1};
 		var horizontal=BitmapSource.Create(2,3,96,96,PixelFormats.Bgra32,null,bands,8);
 		Filter.Apply(horizontal,2,0,3,CancellationToken.None,contour:true).CopyPixels(bands,8,0);
